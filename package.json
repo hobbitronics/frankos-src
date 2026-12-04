@@ -1,0 +1,11 @@
+{
+  "name": "frankos",
+  "version": "0.3.4",
+  "private": true,
+  "description": "FrankOS noise engine",
+  "main": "main.js",
+  "dependencies": {
+    "electron-updater": "^6.8.9",
+    "playwright": "^1.47.0"
+  }
+}

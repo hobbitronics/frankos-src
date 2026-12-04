@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>FrankOS</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <section class="hero">
+    <div class="hero-texture-dots"></div>
+    <div class="hero-texture-scanlines"></div>
+    <nav class="top-menu">
+      <button class="top-menu-button" id="topMenuButton" type="button" aria-haspopup="true" aria-expanded="false">Menu ▾</button>
+      <div class="top-menu-dropdown" id="topMenuDropdown">
+        <a href="settings.html">Settings</a>
+        <a href="analysis.html">Analysis</a>
+        <a href="about.html">About</a>
+        <a href="privacy.html">Privacy</a>
+      </div>
+    </nav>
+    <div class="hero-progress">
+      <div class="progress-track">
+        <div class="progress-fill" id="frankpointsProgressFill"></div>
+      </div>
+      <a class="hero-rank-link" id="frankpointsRankLink" href="progress.html"></a>
+      <span class="hero-points-label" id="frankpointsPointsLabel"></span>
+    </div>
+    <div class="hero-portrait-slot hero-photo-wrap">
+      <img class="hero-photo" src="frank.webp" alt="Frank">
+      <div class="hero-photo-vignette"></div>
+    </div>
+    <div class="hero-portrait-slot hero-activity-wrap">
+      <div class="hero-activity-log" id="heroActivityLog"></div>
+    </div>
+    <div class="hero-copy">
+      <img class="hero-logo" src="frankos-logo.png" alt="FrankOS">
+      <h1>Measure, mess with it, repeat</h1>
+      <p>FrankOS poisons big tech's data by surfing the net so chaotically.<br><a class="hero-see-how-link" href="about.html">See how</a></p>
+    </div>
+  </section>
+
+  <main>
+
+    <div class="scan-tiles-row">
+      <a class="scan-tile" id="baselineTile" href="baseline.html">
+        <span class="scan-icon-tile" id="baselineTileIcon">
+          <svg width="48" height="48" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 36h36"></path>
+            <g stroke="var(--teal-500)">
+              <path class="bl-bar-1" d="M12 32V22" style="transform-origin:12px 36px"></path>
+              <path class="bl-bar-2" d="M19 32V15" style="transform-origin:19px 36px"></path>
+              <path class="bl-bar-3" d="M26 32V26" style="transform-origin:26px 36px"></path>
+              <path class="bl-bar-4" d="M33 32V18" style="transform-origin:33px 36px"></path>
+            </g>
+            <path class="bl-sweep" d="M24 6v34" stroke-width="1.4" opacity="0.55"></path>
+          </svg>
+        </span>
+        <span class="scan-tile-label">
+          <span class="scan-tile-title">Scan your baseline</span>
+          <span class="scan-tile-sub">Get baseline prices and see what's tracking you.</span>
+        </span>
+      </a>
+
+      <a class="scan-tile" id="spyTile" href="spy.html">
+        <span class="scan-icon-tile" id="spyTileIcon">
+          <svg width="48" height="48" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="24" cy="24" r="16"></circle>
+            <path d="M8 24h32" stroke-width="1.4" opacity="0.5"></path>
+            <path d="M24 8c5 4.6 5 27.4 0 32" stroke-width="1.4" opacity="0.5"></path>
+            <path d="M24 8c-5 4.6-5 27.4 0 32" stroke-width="1.4" opacity="0.5"></path>
+            <g class="sv-spin" style="transform-origin:24px 24px"><path d="M24 24L38 18" stroke="var(--teal-500)"></path></g>
+            <circle class="sv-ping-1" cx="33" cy="15" r="1.9" fill="var(--teal-500)" stroke="none"></circle>
+            <circle class="sv-ping-2" cx="15" cy="30" r="1.9" fill="var(--teal-500)" stroke="none"></circle>
+          </svg>
+        </span>
+        <span class="scan-tile-label">
+          <span class="scan-tile-title">Catch AI pricers</span>
+          <span class="scan-tile-sub">Earn bonus FrankPoints.</span>
+        </span>
+      </a>
+    </div>
+
+    <button id="scanStopButton" class="button-outline small" style="display:none;">Stop scan</button>
+    <div id="scanResultStatus"></div>
+    <button id="scanCopyReportButton" class="button-outline small copy-report-button" style="display:none;">Copy report to clipboard</button>
+
+    <div class="card">
+      <div class="card-icon-row">
+        <span class="scan-icon-tile wide" id="personaCardIcon">
+          <svg width="100" height="40" viewBox="0 0 120 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 12h108" stroke-width="1.3" opacity="0.35"></path>
+            <path d="M6 36h108" stroke-width="1.3" opacity="0.35"></path>
+            <g class="pr-under" transform="translate(60,24)">
+              <circle r="10"></circle>
+              <circle cx="-3.4" cy="-2.4" r="1" fill="currentColor" stroke="none"></circle>
+              <circle cx="3.4" cy="-2.4" r="1" fill="currentColor" stroke="none"></circle>
+              <path d="M-4.4 4.4c2.6 1.9 6.2 1.9 8.8 0"></path>
+            </g>
+            <g stroke="var(--teal-500)">
+              <g transform="translate(60,24)"><g class="pr-pass" style="animation-delay:0s">
+                <path d="M-10-7c6.6-2.2 13.4-2.2 20 0 0 6.6-3.6 11.9-10 14.2-6.4-2.3-10-7.6-10-14.2z"></path>
+                <path d="M-6.4-1.4c1.5-1.8 3.4-1.8 4.8 0"></path>
+                <path d="M1.6-1.4c1.5-1.8 3.4-1.8 4.8 0"></path>
+                <path d="M-3.4 4.4c2.2-1.6 4.6-1.6 6.8 0"></path>
+              </g></g>
+              <g transform="translate(60,24)"><g class="pr-pass" style="animation-delay:1.8s">
+                <path d="M-10-7h20l-2.6 7.4 2.6 2.6-4.8 8.2h-10.4l-4.8-8.2 2.6-2.6z"></path>
+                <path d="M-6.2-1.6l3 1.8-3 1.8"></path>
+                <path d="M6.2-1.6l-3 1.8 3 1.8"></path>
+                <path d="M-3.6 5.2c2.4-1.4 4.8-1.4 7.2 0"></path>
+              </g></g>
+              <g transform="translate(60,24)"><g class="pr-pass" style="animation-delay:3.6s">
+                <path d="M-10-7c6.6-2.2 13.4-2.2 20 0 0 6.6-3.6 11.9-10 14.2-6.4-2.3-10-7.6-10-14.2z"></path>
+                <circle cx="-4.2" cy="0" r="2.4"></circle>
+                <circle cx="4.2" cy="0" r="2.4"></circle>
+                <path d="M-4 5c2.4 2.2 5.6 2.2 8 0"></path>
+              </g></g>
+              <g transform="translate(60,24)"><g class="pr-pass" style="animation-delay:5.4s">
+                <path d="M-10-7c6.6-2.2 13.4-2.2 20 0 0 6.6-3.6 11.9-10 14.2-6.4-2.3-10-7.6-10-14.2z"></path>
+                <circle cx="-4.2" cy="-0.6" r="2.6"></circle>
+                <circle cx="4.2" cy="-0.6" r="2.6"></circle>
+                <path d="M-1.6-0.6h3.2"></path>
+                <path d="M-10-1.6l3.2 1"></path>
+                <path d="M10-1.6l-3.2 1"></path>
+                <path d="M0 5.4c-1.8-2-4.2-1.6-5.4.4 2 .8 4 .4 5.4-.4z"></path>
+                <path d="M0 5.4c1.8-2 4.2-1.6 5.4.4-2 .8-4 .4-5.4-.4z"></path>
+              </g></g>
+            </g>
+            <path d="M60 6v4" stroke="var(--teal-500)" stroke-width="1.6"></path>
+          </svg>
+        </span>
+        <h2>Put on a persona</h2>
+      </div>
+      <p>Toy with big tech. Browse as someone else. Earn FrankPoints.</p>
+      <div id="personaRunStatus"></div>
+      <div class="persona-buttons">
+        <button class="button-outline small" data-persona="Cheapskate"><span class="persona-icon-tile"></span><span class="persona-name">Cheapskate</span><span class="persona-lock-label"></span><span class="persona-run-count"></span></button>
+        <button class="button-outline small" data-persona="North Oaks Resident"><span class="persona-icon-tile"></span><span class="persona-name">North Oaks Resident</span><span class="persona-lock-label"></span><span class="persona-run-count"></span></button>
+        <button class="button-outline small" data-persona="Bat Fan"><span class="persona-icon-tile"></span><span class="persona-name">Bat Fan</span><span class="persona-lock-label"></span><span class="persona-run-count"></span></button>
+        <button class="button-outline small" data-persona="Salamander Lover"><span class="persona-icon-tile"></span><span class="persona-name">Salamander Lover</span><span class="persona-lock-label"></span><span class="persona-run-count"></span></button>
+        <button class="button-outline small" data-persona="Rancher"><span class="persona-icon-tile"></span><span class="persona-name">Rancher</span><span class="persona-lock-label"></span><span class="persona-run-count"></span></button>
+        <button class="button-outline small" data-persona="Comedian"><span class="persona-icon-tile"></span><span class="persona-name">Comedian</span><span class="persona-lock-label"></span><span class="persona-run-count"></span></button>
+        <button class="button-outline small" data-persona="Yacht Bro"><span class="persona-icon-tile"></span><span class="persona-name">Yacht Bro</span><span class="persona-lock-label"></span><span class="persona-run-count"></span></button>
+        <button class="button-outline small" data-persona="Jetsetter"><span class="persona-icon-tile"></span><span class="persona-name">Jetsetter</span><span class="persona-lock-label"></span><span class="persona-run-count"></span></button>
+        <button class="button-outline small" data-persona="Train Enthusiast"><span class="persona-icon-tile"></span><span class="persona-name">Train Enthusiast</span><span class="persona-lock-label"></span><span class="persona-run-count"></span></button>
+        <button class="button-outline small" data-persona="Can't Poop"><span class="persona-icon-tile"></span><span class="persona-name">Can't Poop</span><span class="persona-lock-label"></span><span class="persona-run-count"></span></button>
+        <button class="button-outline small" data-persona="Can't Not Poop"><span class="persona-icon-tile"></span><span class="persona-name">Can't Not Poop</span><span class="persona-lock-label"></span><span class="persona-run-count"></span></button>
+        <button class="button-outline small" data-persona="Bodybuilder"><span class="persona-icon-tile"></span><span class="persona-name">Bodybuilder</span><span class="persona-lock-label"></span><span class="persona-run-count"></span></button>
+        <button class="button-outline small" data-persona="Endurance Athlete"><span class="persona-icon-tile"></span><span class="persona-name">Endurance Athlete</span><span class="persona-lock-label"></span><span class="persona-run-count"></span></button>
+        <button class="button-outline small" data-persona="Tech Maximalist"><span class="persona-icon-tile"></span><span class="persona-name">Tech Maximalist</span><span class="persona-lock-label"></span><span class="persona-run-count"></span></button>
+        <button class="button-outline small" data-persona="Luddite"><span class="persona-icon-tile"></span><span class="persona-name">Luddite</span><span class="persona-lock-label"></span><span class="persona-run-count"></span></button>
+        <button class="button-outline small" data-persona="Strict Carnivore"><span class="persona-icon-tile"></span><span class="persona-name">Strict Carnivore</span><span class="persona-lock-label"></span><span class="persona-run-count"></span></button>
+        <button class="button-outline small" data-persona="Strict Vegan"><span class="persona-icon-tile"></span><span class="persona-name">Strict Vegan</span><span class="persona-lock-label"></span><span class="persona-run-count"></span></button>
+        <button class="button-outline small" data-persona="Loud Car Guy"><span class="persona-icon-tile"></span><span class="persona-name">Loud Car Guy</span><span class="persona-lock-label"></span><span class="persona-run-count"></span></button>
+        <button class="button-outline small" data-persona="Birdwatcher"><span class="persona-icon-tile"></span><span class="persona-name">Birdwatcher</span><span class="persona-lock-label"></span><span class="persona-run-count"></span></button>
+        <button class="button-outline small" data-persona="New To Welding"><span class="persona-icon-tile"></span><span class="persona-name">New To Welding</span><span class="persona-lock-label"></span><span class="persona-run-count"></span></button>
+        <button class="button-outline small" data-persona="Early Retiree"><span class="persona-icon-tile"></span><span class="persona-name">Early Retiree</span><span class="persona-lock-label"></span><span class="persona-run-count"></span></button>
+        <button class="button-outline small" data-persona="Expecting Parent"><span class="persona-icon-tile"></span><span class="persona-name">Expecting Parent</span><span class="persona-lock-label"></span><span class="persona-run-count"></span></button>
+      </div>
+    </div>
+
+    <div class="card card-navy card-confuser">
+      <div class="about-loop-block confuser-loop" id="confuserCardIcon">
+        <div class="about-loop-frame"><div class="about-loop-inner" style="background:var(--brand-900)">
+          <div class="gc-orbit" style="position:absolute;inset:0;transform-origin:240px 160px">
+            <div class="gc-anti" style="position:absolute;left:316px;top:140px;width:40px;height:40px;border-radius:10px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.22);display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--neutral-0)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7.6 12.2V7.6c0-1.6 1.2-2.7 4.4-2.7s4.4 1.1 4.4 2.7v4.6"></path><path d="M2.6 12.2h18.8c0 2.3-4.2 3.6-9.4 3.6S2.6 14.5 2.6 12.2z"></path></svg></div>
+            <div class="gc-anti" style="position:absolute;left:288px;top:208px;width:40px;height:40px;border-radius:10px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.22);display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--neutral-0)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.6c1.2 0 2 1.4 2 3.2v3.4l6.4 3.8v2.4L14 13.6v3.6l2.6 2v1.6L12 19.6l-4.6 1.4v-1.6l2.6-2v-3.6L3.6 15.4V13l6.4-3.8V5.8c0-1.8.8-3.2 2-3.2z"></path></svg></div>
+            <div class="gc-anti" style="position:absolute;left:220px;top:236px;width:40px;height:40px;border-radius:10px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.22);display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--neutral-0)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.4 13.2c0-4 3.7-6.8 8.2-6.8 4.2 0 7 2.3 7 5.4 0 3.2-3 5.8-7.4 5.8-4.6 0-7.8-1.9-7.8-4.4z"></path><path d="M8.6 13c2-1.4 4.4-1.5 6.5-.3"></path></svg></div>
+            <div class="gc-anti" style="position:absolute;left:152px;top:208px;width:40px;height:40px;border-radius:10px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.22);display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--neutral-0)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.8 19.2c0-7.5 5.9-13.5 14.5-14.4.8 8.6-5.3 14.4-12.5 14.4z"></path><path d="M5.8 18.2c3.3-3.3 7.6-7.2 12.6-12.5"></path></svg></div>
+            <div class="gc-anti" style="position:absolute;left:124px;top:140px;width:40px;height:40px;border-radius:10px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.22);display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--neutral-0)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v12"></path><path d="M12 3.2l7.6 10.8H12"></path><path d="M7.2 15h9.6l-1.9 3.4H9.1z"></path><path d="M3.6 20.8c2-1.3 4-1.3 6 0s4 1.3 6 0 4-1.3 5-.6"></path></svg></div>
+            <div class="gc-anti" style="position:absolute;left:152px;top:72px;width:40px;height:40px;border-radius:10px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.22);display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--neutral-0)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 8.6v6.8"></path><path d="M5.8 6.4v11.2"></path><path d="M18.2 6.4v11.2"></path><path d="M21.4 8.6v6.8"></path><path d="M5.8 12h12.4"></path></svg></div>
+            <div class="gc-anti" style="position:absolute;left:220px;top:44px;width:40px;height:40px;border-radius:10px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.22);display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--neutral-0)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.8v-9.4"></path><path d="M2.6 11.4c0-4.2 4.2-7.6 9.4-7.6s9.4 3.4 9.4 7.6z"></path><path d="M12 3.8V2.4"></path><path d="M12 20.8c-1.9 0-3-1.1-3-2.6"></path></svg></div>
+            <div class="gc-anti" style="position:absolute;left:288px;top:72px;width:40px;height:40px;border-radius:10px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.22);display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--neutral-0)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.8 15.4v-2.6L5 8.2h14l2.2 4.6v2.6"></path><path d="M2.8 12.8h18.4"></path><circle cx="6.8" cy="16.2" r="1.6"></circle><circle cx="17.2" cy="16.2" r="1.6"></circle></svg></div>
+          </div>
+          <div class="gc-jit" style="position:absolute;left:174px;top:122px;width:132px;padding:12px;box-sizing:border-box;border-radius:12px;background:var(--neutral-0);display:flex;flex-direction:column;gap:8px">
+            <div style="font-size:9px;letter-spacing:0.12em;text-transform:uppercase;color:var(--fg-3);font-weight:700">Household profile</div>
+            <div class="gc-w1" style="height:7px;border-radius:4px;background:var(--neutral-200)"></div>
+            <div class="gc-w2" style="height:7px;border-radius:4px;background:var(--neutral-200)"></div>
+            <div class="gc-q" style="font-family:var(--font-display);font-size:20px;line-height:1;color:var(--teal-700)">???</div>
+          </div>
+        </div></div>
+      </div>
+
+      <div class="card-icon-row">
+        <h2>The Great Confuser</h2>
+      </div>
+      <p>Make data brokers go broke. Run all personas at once.</p>
+
+      <button id="confuserButton" class="button-outline">LET CHAOS REIGN</button>
+      <div id="confuserLockLabel"></div>
+      <div id="confuserStatus"></div>
+    </div>
+
+    <div class="card" id="feedbackCard" style="display:none;">
+      <h2>Send feedback</h2>
+
+      <label class="field" for="feedbackMessage">
+        <span>What's going on?</span>
+      </label>
+      <textarea id="feedbackMessage" placeholder="Describe the bug or share your thoughts..."></textarea>
+
+      <div class="run-row">
+        <button id="sendFeedbackButton" class="button-accent">Send feedback</button>
+      </div>
+      <div id="feedbackStatus"></div>
+    </div>
+
+  </main>
+
+  <div class="modal-overlay" id="personaModalOverlay" hidden>
+    <div class="modal" id="personaModal">
+      <button type="button" class="modal-close" id="personaModalClose" aria-label="Close">&times;</button>
+      <h2 id="personaModalName"></h2>
+      <p>Browse the web as this persona.</p>
+      <button class="button-outline" id="personaModalRunButton">Run persona</button>
+      <div id="personaModalRunStatus"></div>
+
+      <div id="personaModalUrlSection" hidden>
+        <hr>
+        <p>This persona has lost 2 URLs to dead links. Add a replacement:</p>
+        <input type="text" id="personaModalUrlInput" placeholder="https://...">
+        <button type="button" class="button-outline small" id="personaModalAddUrlButton">Add URL</button>
+        <div id="personaModalUrlStatus"></div>
+      </div>
+    </div>
+  </div>
+
+<footer class="app-footer">
+  <div class="app-footer-inner">
+    <img class="app-footer-logo" src="frankos-logo.png" alt="FrankOS">
+    <div class="app-footer-links">
+      <a class="app-footer-link" href="index.html#feedbackCard">Send feedback</a>
+      <a class="app-footer-link" href="privacy.html">Privacy</a>
+      <a class="app-footer-link" href="https://buymeacoffee.com/frankos" target="_blank" rel="noopener">Support FrankOS</a>
+    </div>
+  </div>
+</footer>
+
+<script src="persona-icons.js"></script>
+<script src="renderer.js"></script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+// Copy this file to harness/config.local.js and fill in your real value.
+// harness/config.local.js is gitignored — it never gets committed.
+
+module.exports = {
+  // Open chrome://version in your real Chrome and look at the
+  // "Profile Path" line, e.g.:
+  //   /Users/you/Library/Application Support/Google/Chrome/Profile 1
+  // Split that into the two fields below: everything except the last
+  // folder goes in chromeProfileDir, and the last folder itself goes in
+  // chromeProfileDirectoryName. Most people have "Default", but if
+  // you've ever added a second Chrome profile, yours may be
+  // "Profile 1", "Profile 2", etc. — check, don't assume.
+  chromeProfileDir: '/path/to/your/real/chrome/profile',
+  chromeProfileDirectoryName: 'Default',
+};

@@ -1,0 +1,24 @@
+// Send Feedback and Report AI Pricers already work out of the box --
+// they ship pointed at a shared default sheet (see frank-submit-config.js).
+// You only need this file if you want to override that, e.g. to send
+// your own local test build's submissions to a separate scratch sheet
+// instead of the real one. Copy this file to
+// harness/frank-submit-config.local.js and fill in your own URL --
+// harness/frank-submit-config.local.js is gitignored, so it never gets
+// committed.
+//
+// To get a URL of your own:
+//   1. Make a Google Sheet (or use an existing one).
+//   2. In it, go to Extensions > Apps Script.
+//   3. Delete whatever's there and paste in the contents of
+//      harness/frank-submit-apps-script.gs.example.
+//   4. In the script, change SHARED_SECRET to a value of your own
+//      choosing -- it just has to match frankSubmitSecret below.
+//   5. Click Deploy > New deployment, choose type "Web app", set
+//      "Who has access" to "Anyone", and deploy.
+//   6. Copy the Web app URL it gives you and paste it below.
+
+module.exports = {
+  frankSubmitUrl: 'https://script.google.com/macros/s/REPLACE_ME/exec',
+  frankSubmitSecret: 'REPLACE_ME_TOO',
+};

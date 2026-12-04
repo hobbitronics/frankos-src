@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>FrankOS Settings</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <div class="setup-page">
+    <div class="setup-nav"><a href="index.html">← Back</a></div>
+
+    <div class="card">
+      <h2>Set up your Chrome profile</h2>
+      <p>FrankOS reads your real Chrome profile to measure your baseline prices. Tell it where that profile lives — this only needs to be done once.</p>
+      <p class="setup-tip">Not sure what to put here? Open Chrome, go to <code>chrome://version</code>, and find <strong>Profile Path</strong> — it'll look something like <code>/Users/you/Library/Application Support/Google/Chrome/Default</code>. Everything up to the last folder goes in "Chrome profile folder" below; that last folder name (usually "Default") goes in "Which profile inside it?".</p>
+
+      <div class="field-row">
+        <label class="field" for="profileDir">
+          <span>Chrome profile folder</span>
+          <input type="text" id="profileDir" placeholder="/Users/you/Library/Application Support/Google/Chrome">
+        </label>
+        <label class="field" for="profileDirName">
+          <span>Which profile inside it?</span>
+          <input type="text" id="profileDirName" placeholder="Default">
+        </label>
+      </div>
+
+      <div class="run-row">
+        <button id="saveButton" class="button-accent">Save</button>
+        <div id="saveStatus"></div>
+      </div>
+
+      <div class="setup-success" id="setupSuccess">
+        Saved. <a href="index.html">Continue to scanning →</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Background Mode</h2>
+      <p>Runs personas on their own while you're away from the computer. 2 times, 5 times, 10 times, or like 100 times a day. Each run picks one persona at random and starts a random while after the computer goes idle. Off by default.</p>
+
+      <div class="checkbox-row">
+        <input type="checkbox" id="autorunEnabled">
+        <label for="autorunEnabled">Run automatically in the background</label>
+      </div>
+
+      <div class="runs-per-day-row" role="radiogroup" aria-label="How many times a day">
+        <span class="runs-per-day-title">How many times a day</span>
+        <label><input type="radio" name="runsPerDay" value="2"> 2x</label>
+        <label><input type="radio" name="runsPerDay" value="5"> 5x</label>
+        <label><input type="radio" name="runsPerDay" value="10"> 10x</label>
+        <label><input type="radio" name="runsPerDay" value="98"> 98x</label>
+      </div>
+    </div>
+  </div>
+
+<footer class="app-footer">
+  <div class="app-footer-inner">
+    <img class="app-footer-logo" src="frankos-logo.png" alt="FrankOS">
+    <div class="app-footer-links">
+      <a class="app-footer-link" href="index.html#feedbackCard">Send feedback</a>
+      <a class="app-footer-link" href="privacy.html">Privacy</a>
+      <a class="app-footer-link" href="https://buymeacoffee.com/frankos" target="_blank" rel="noopener">Support FrankOS</a>
+    </div>
+  </div>
+</footer>
+
+<script src="settings.js"></script>
+</body>
+</html>

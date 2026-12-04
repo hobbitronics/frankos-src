@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>FrankOS Progress</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <div class="setup-page">
+    <div class="setup-nav"><a href="index.html">← Back</a></div>
+
+    <div class="card">
+      <h2>Your activity</h2>
+      <div class="badge-row">
+        <span class="streak-badge" id="scanStreakBadge"></span>
+      </div>
+      <div class="roster-summary" id="aiPricersSummary"></div>
+    </div>
+
+    <div class="card">
+      <h2>Your rank</h2>
+      <p>Every scan, catch, and persona adds up.</p>
+      <div class="rank-ladder" id="rankLadder"></div>
+    </div>
+
+    <div class="card" id="aiPricersCard" style="display:none;">
+      <h2>AI pricers found</h2>
+      <p>Report verified AI-pricing domains to Frank. Get 50 FrankPoints for each one.</p>
+      <div class="roster-summary" id="frankCatchSummary"></div>
+      <div class="run-row">
+        <button id="sendToFrankButton" class="button-outline">Report AI pricers to Frank</button>
+      </div>
+      <div id="frankSendStatus"></div>
+    </div>
+
+    <div class="card" id="feedbackCard" style="display:none;">
+      <h2>Send feedback</h2>
+
+      <label class="field" for="feedbackMessage">
+        <span>What's going on?</span>
+      </label>
+      <textarea id="feedbackMessage" placeholder="Describe the bug or share your thoughts..."></textarea>
+
+      <div class="run-row">
+        <button id="sendFeedbackButton" class="button-accent">Send feedback</button>
+      </div>
+      <div id="feedbackStatus"></div>
+    </div>
+  </div>
+
+<footer class="app-footer">
+  <div class="app-footer-inner">
+    <img class="app-footer-logo" src="frankos-logo.png" alt="FrankOS">
+    <div class="app-footer-links">
+      <a class="app-footer-link" href="index.html#feedbackCard">Send feedback</a>
+      <a class="app-footer-link" href="privacy.html">Privacy</a>
+      <a class="app-footer-link" href="https://buymeacoffee.com/frankos" target="_blank" rel="noopener">Support FrankOS</a>
+    </div>
+  </div>
+</footer>
+
+<script src="progress.js"></script>
+</body>
+</html>

@@ -1,0 +1,88 @@
+// This runs on Google's servers, not in FrankOS — it's the other half
+// of "Send to Frank" and "Send feedback." See
+// frank-submit-config.local.js.example for how to install it.
+//
+// AI-pricer catches keep going to whatever sheet/tab was active when
+// this was first deployed, same as always. Feedback goes to its own
+// "Feedback" tab, created automatically the first time it's needed.
+//
+// This file is only a copy -- editing it here does nothing on its own.
+// If you already have a deployed copy of an earlier version (from before
+// the "why was this caught" column below existed), you'll need to paste
+// this version into it and redeploy for that column to start showing up.
+
+// Must match frankSubmitSecret in harness/frank-submit-config.js (or
+// your own .local.js override) — requests without a match are rejected
+// before anything is written. This is committed to the app's source,
+// and also ships inside every packaged FrankOS install, so it doesn't
+// stop someone who can read the source or unpack the app — it only
+// stops someone who merely got ahold of the bare URL some other way.
+// That's an accepted, low-stakes tradeoff: the worst a leaked value
+// allows is spam rows in the shared feedback sheet, capped by
+// MAX_PER_MINUTE below. Change this to your own value when you deploy
+// your own copy.
+const SHARED_SECRET = '1d3409a245528c18a2872a04a3b2efba';
+
+// No more than this many submissions accepted per minute, across every
+// sender combined — blunts someone hammering the URL with junk, without
+// needing per-user accounts or IP tracking.
+const MAX_PER_MINUTE = 20;
+
+function doPost(e) {
+  const data = JSON.parse(e.postData.contents);
+
+  if (data.secret !== SHARED_SECRET) {
+    return jsonResponse({ ok: false, error: 'unauthorized' });
+  }
+  if (isOverRateLimit()) {
+    return jsonResponse({ ok: false, error: 'rate limited — try again in a minute' });
+  }
+
+  const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+
+  if (data.type === 'feedback') {
+    const sheet = spreadsheet.getSheetByName('Feedback') || spreadsheet.insertSheet('Feedback');
+    sheet.appendRow([new Date(), data.sentAt || '', asPlainText(data.message)]);
+  } else {
+    const sheet = spreadsheet.getActiveSheet();
+    sheet.appendRow([
+      new Date(),
+      data.sentAt || '',
+      data.count || 0,
+      asPlainText((data.flaggedDomains || []).join(', ')),
+      // One line per domain explaining why it was caught (a dynamic-
+      // pricing script, a Vary: Cookie header, an actual price gap, or
+      // some combination) -- domainDetails is the newer, more detailed
+      // field; flaggedDomains is the fallback for a FrankOS version from
+      // before this existed, so this column is never blank either way.
+      asPlainText((data.domainDetails || data.flaggedDomains || []).join('\n')),
+    ]);
+  }
+
+  return jsonResponse({ ok: true });
+}
+
+function jsonResponse(body) {
+  return ContentService.createTextOutput(JSON.stringify(body)).setMimeType(ContentService.MimeType.JSON);
+}
+
+// Feedback text and domain names both come straight from whoever's
+// running FrankOS, so neither can be trusted not to start with =, +, -,
+// or @ — Sheets treats a cell starting with one of those as a formula
+// to run, not text to display. Prefixing a leading apostrophe forces it
+// to stay plain text instead.
+function asPlainText(value) {
+  const str = String(value || '');
+  return /^[=+\-@]/.test(str) ? `'${str}` : str;
+}
+
+// One shared counter bucketed by the current minute, capped at
+// MAX_PER_MINUTE. CacheService entries expire on their own (60s here),
+// so there's nothing to clean up between buckets.
+function isOverRateLimit() {
+  const cache = CacheService.getScriptCache();
+  const bucket = 'rate_' + Math.floor(Date.now() / 60000);
+  const count = Number(cache.get(bucket) || 0) + 1;
+  cache.put(bucket, String(count), 60);
+  return count > MAX_PER_MINUTE;
+}

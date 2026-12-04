@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>FrankOS Analysis</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <div class="setup-nav"><a href="index.html">← Back</a></div>
+
+  <main>
+    <div class="card">
+      <h2>Persona activity</h2>
+      <div id="personaActivitySummary"></div>
+    </div>
+
+    <div class="card">
+      <h2>Price Trends</h2>
+      <p>Looks at every capture already saved in /baseline and shows how the cheapest price found on each product has moved from run to run — and how the gap between your real profile and a fresh one has changed. Read-only, just reads files already saved.</p>
+      <button id="analyzeButton" class="button-outline">Analyze saved captures</button>
+      <div id="analyzeStatus"></div>
+      <div id="analyzeResults"></div>
+    </div>
+
+    <div class="card">
+      <h2>Third-Party Tracker Analysis</h2>
+      <p>Looks at every capture already saved in /baseline and shows which trackers keep showing up — especially the ones that only appear on your real, logged-in profile and never on the fresh throwaway one. Read-only, just reads files already saved.</p>
+      <button id="trackerAnalyzeButton" class="button-outline">Analyze trackers</button>
+      <div id="trackerAnalyzeStatus"></div>
+      <div id="trackerAnalyzeResults"></div>
+    </div>
+  </main>
+
+<footer class="app-footer">
+  <div class="app-footer-inner">
+    <img class="app-footer-logo" src="frankos-logo.png" alt="FrankOS">
+    <div class="app-footer-links">
+      <a class="app-footer-link" href="index.html#feedbackCard">Send feedback</a>
+      <a class="app-footer-link" href="privacy.html">Privacy</a>
+      <a class="app-footer-link" href="https://buymeacoffee.com/frankos" target="_blank" rel="noopener">Support FrankOS</a>
+    </div>
+  </div>
+</footer>
+
+<script src="analysis.js"></script>
+</body>
+</html>

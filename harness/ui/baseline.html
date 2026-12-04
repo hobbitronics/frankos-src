@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>FrankOS Baseline</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <div class="setup-page">
+    <div class="setup-nav"><a href="index.html">← Back</a></div>
+
+    <div class="card card-navy">
+      <span class="scan-icon-tile large playing">
+        <svg width="72" height="72" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6 36h36"></path>
+          <g stroke="var(--teal-500)">
+            <path class="bl-bar-1" d="M12 32V22" style="transform-origin:12px 36px"></path>
+            <path class="bl-bar-2" d="M19 32V15" style="transform-origin:19px 36px"></path>
+            <path class="bl-bar-3" d="M26 32V26" style="transform-origin:26px 36px"></path>
+            <path class="bl-bar-4" d="M33 32V18" style="transform-origin:33px 36px"></path>
+          </g>
+          <path class="bl-sweep" d="M24 6v34" stroke-width="1.4" opacity="0.55"></path>
+        </svg>
+      </span>
+      <h2>Scan your baseline</h2>
+      <p>Get baseline prices and see what's tracking you—plus a file on what happened.</p>
+
+      <div class="checkbox-row">
+        <input type="checkbox" id="saveReport" checked>
+        <label for="saveReport">Save results</label>
+      </div>
+
+      <div class="run-row">
+        <button id="runButton" class="button-accent">Scan now</button>
+      </div>
+      <div id="precheckStatus"></div>
+    </div>
+  </div>
+
+<footer class="app-footer">
+  <div class="app-footer-inner">
+    <img class="app-footer-logo" src="frankos-logo.png" alt="FrankOS">
+    <div class="app-footer-links">
+      <a class="app-footer-link" href="index.html#feedbackCard">Send feedback</a>
+      <a class="app-footer-link" href="privacy.html">Privacy</a>
+      <a class="app-footer-link" href="https://buymeacoffee.com/frankos" target="_blank" rel="noopener">Support FrankOS</a>
+    </div>
+  </div>
+</footer>
+
+<script src="baseline.js"></script>
+</body>
+</html>

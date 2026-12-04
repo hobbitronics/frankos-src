@@ -1,0 +1,846 @@
+:root {
+  /* Brand — navy, derived from #002d5d via oklch */
+  --brand-base: #002d5d;
+  --brand-200: oklch(from var(--brand-base) 0.86 calc(c*0.75) h);
+  --brand-700: oklch(from var(--brand-base) 0.32 c h);
+  --brand-900: var(--brand-base);
+  --brand-950: oklch(from var(--brand-base) calc(l - 0.05) c h);
+  /* Accent — retro amber */
+  --accent-500: #f2a900;
+  /* Teal — used only for the scan/spy function icons and the live-log
+     scanning effect, so it reads as "surveillance tech" against the
+     amber accent used everywhere else. */
+  --teal-500: oklch(0.72 0.105 194);
+  --teal-300: oklch(0.82 0.09 194);
+  --teal-700: oklch(0.52 0.09 194);
+  /* Orange — third step in the persona roster's run-count color ladder
+     (teal, then --accent-500's amber, then this), same lightness/chroma
+     weight as --teal-500 so none of the three reads heavier than the
+     others. */
+  --orange-500: oklch(0.72 0.15 45);
+  /* Neutrals — warm-tinted, tuned to the brand hue */
+  --neutral-0: #ffffff;
+  --neutral-50: oklch(from var(--brand-base) 0.985 0.004 h);
+  --neutral-100: oklch(from var(--brand-base) 0.96 0.006 h);
+  --neutral-200: oklch(from var(--brand-base) 0.91 0.008 h);
+  --neutral-300: oklch(from var(--brand-base) 0.83 0.01 h);
+  --neutral-400: oklch(from var(--brand-base) 0.68 0.012 h);
+  --neutral-500: oklch(from var(--brand-base) 0.54 0.014 h);
+  --neutral-600: oklch(from var(--brand-base) 0.42 0.014 h);
+  --neutral-900: oklch(from var(--brand-base) 0.15 0.01 h);
+  /* Surfaces / borders / foregrounds */
+  --surface-sunken: var(--neutral-50);
+  --surface-card: var(--neutral-0);
+  --surface-brand: var(--brand-900);
+  --border-subtle: var(--neutral-200);
+  --border-default: var(--neutral-300);
+  --border-strong: var(--neutral-500);
+  --fg-1: var(--neutral-900);
+  --fg-2: var(--neutral-600);
+  --fg-3: var(--neutral-400);
+  --fg-on-brand: var(--neutral-0);
+  --fg-on-accent: var(--brand-900);
+  /* Type */
+  --font-display: 'Archivo Black', Impact, 'Arial Black', sans-serif;
+  --font-body: 'Space Grotesk', -apple-system, 'Segoe UI', sans-serif;
+  /* Radii / shadows */
+  --radius-md: 8px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+  --shadow-lg: 0 12px 32px oklch(0 0 0 / 0.16);
+}
+
+body {
+  margin: 0;
+  background: var(--surface-sunken);
+  color: var(--fg-1);
+  font-family: var(--font-body);
+  /* Pins .app-footer to the bottom of the window on a short page
+     (settings, baseline, spy) instead of it floating right after a
+     half-empty card; a tall page (index, about) is unaffected since
+     there's no extra space for margin-top: auto to absorb. */
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+
+a { color: var(--brand-700); }
+a:hover { color: var(--brand-950); }
+
+.hero {
+  position: relative;
+  background: var(--surface-brand);
+  color: var(--fg-on-brand);
+  padding: 24px 24px 32px;
+  overflow: hidden;
+  min-height: 250px;
+  box-sizing: border-box;
+  text-align: center;
+}
+.hero-texture-dots {
+  position: absolute;
+  inset: 0;
+  background-image:
+    radial-gradient(rgba(255,255,255,0.10) 0.6px, transparent 0.7px),
+    radial-gradient(rgba(0,0,0,0.16) 0.6px, transparent 0.7px);
+  background-size: 5px 5px, 7px 7px;
+  background-position: 0 0, 3px 4px;
+  opacity: 0.55;
+  pointer-events: none;
+}
+.hero-texture-scanlines {
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(to bottom, rgba(255,255,255,0.05) 0 1px, transparent 1px 4px);
+  opacity: 0.5;
+  pointer-events: none;
+}
+/* Shared by the photo and the live-activity log below -- same circular
+   slot, same framing ring, whichever of the two is showing. */
+.hero-portrait-slot {
+  position: absolute;
+  right: 44px;
+  top: 50%;
+  transform: translateY(-52%);
+  width: 172px;
+  height: 168px;
+  border-radius: 49% 51% 52% 48% / 51% 48% 52% 49%;
+  overflow: hidden;
+  border: 2px solid rgba(255,255,255,0.22);
+  box-shadow: 0 0 0 7px rgba(0,20,45,0.5), 0 0 0 8.5px rgba(255,255,255,0.07), 0 14px 32px rgba(0,0,0,0.4);
+}
+.hero-photo-wrap { transform: translateY(-52%) rotate(-3.5deg); pointer-events: none; }
+.hero-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 52% 15%;
+  display: block;
+  filter: grayscale(1) contrast(1.45) brightness(1.06);
+}
+.hero-photo-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 52% 44%, rgba(0,45,93,0) 42%, rgba(0,45,93,0.55) 78%, rgba(0,20,45,0.92) 100%);
+}
+/* While a scan or The Confuser is running, the hero swaps the photo
+   out for this live log instead, in the same circular slot, so the
+   hero itself reads as "something is happening" rather than tucking
+   that away in a card further down the page. */
+.hero-activity-wrap { display: none; }
+.hero.active .hero-photo-wrap { display: none; }
+.hero.active .hero-activity-wrap { display: block; }
+.hero-activity-log {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  background: var(--brand-950);
+  color: var(--neutral-100);
+  overflow: hidden;
+  white-space: pre-wrap;
+  font-family: ui-monospace, monospace;
+  font-size: 9px;
+  line-height: 1.5;
+  padding: 22px 26px;
+}
+/* A slow teal band sweeps down over the log the whole time it's showing
+   (which is only ever while a scan or The Confuser is actually running)
+   -- "scanning" as a visual, on top of the real text underneath.
+   Screen blending brightens/tints instead of covering the text. */
+.hero-activity-log::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(to bottom, transparent 0%, var(--teal-500) 45%, var(--teal-500) 55%, transparent 100%);
+  opacity: 0.4;
+  background-size: 100% 220%;
+  animation: hero-scan-sweep 2.2s linear infinite;
+  mix-blend-mode: screen;
+}
+@keyframes hero-scan-sweep {
+  0% { background-position: 0 -60%; }
+  100% { background-position: 0 160%; }
+}
+.hero-copy { position: relative; z-index: 1; }
+.hero-logo { display: block; width: 120px; height: auto; margin: 0 auto 18px; transform: rotate(-1.2deg) translateX(-6px); }
+.hero-copy h1 { font-family: var(--font-display); font-size: 30px; line-height: 1.05; margin: 0 auto 8px; text-transform: uppercase; max-width: 15ch; transform: rotate(-0.7deg); text-shadow: 0 2px 6px rgba(0,0,0,0.35); }
+.hero-copy p { margin: 0 auto; font-size: 12.5px; line-height: 1.5; opacity: 0.8; max-width: 38ch; }
+/* Same "underlined and arrow-suffixed, not just on hover" treatment as
+   .hero-rank-link -- this is the only way to reach the About page from
+   the hero itself. */
+.hero-see-how-link { color: var(--fg-on-brand); text-decoration: underline; text-underline-offset: 2px; }
+.hero-see-how-link::after { content: ' →'; }
+
+/* FrankPoints' progress bar and current rank, tucked in the hero's
+   upper-left corner (mirroring the menu button's upper-right spot)
+   instead of a separate strip below the hero -- the rank name itself
+   is the link through to the ranks & roster page, so there's no extra
+   "see more" line competing for space. */
+.hero-progress {
+  position: absolute;
+  top: 18px;
+  left: 20px;
+  z-index: 2;
+  width: 190px;
+  text-align: left;
+}
+.hero-progress .progress-track { height: 5px; background: rgba(255,255,255,0.2); }
+/* Teal (matching the bar it sits under) and underlined by default,
+   with a trailing arrow -- both signal "this is a link" up front
+   rather than only on hover, since it's the only way to reach the
+   ranks & roster page now that the old "See your ranks" line is gone. */
+.hero-rank-link {
+  display: block;
+  margin-top: 6px;
+  font-family: var(--font-display);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  color: var(--teal-300);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+/* A non-breaking space before the arrow, not a plain one -- a plain
+   space is a line-break opportunity, so a long rank title that just
+   barely fills the width (e.g. "Someone In The Iron Mask") was
+   wrapping the arrow onto its own line by itself. */
+.hero-rank-link::after { content: '\00a0→'; }
+.hero-rank-link:hover { color: var(--fg-on-brand); }
+.hero-points-label { display: block; margin-top: 2px; font-size: 10px; color: rgba(255,255,255,0.65); }
+
+.badge-row { display: flex; align-items: center; gap: 8px; }
+
+.top-menu { position: absolute; top: 18px; right: 20px; z-index: 2; }
+.top-menu-button {
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--fg-on-brand);
+  background: rgba(255,255,255,0.12);
+  border: 1px solid rgba(255,255,255,0.3);
+  border-radius: var(--radius-pill);
+  padding: 7px 16px;
+  cursor: pointer;
+}
+.top-menu-button:hover { background: rgba(255,255,255,0.2); }
+.top-menu-dropdown {
+  display: none;
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 150px;
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+.top-menu-dropdown.open { display: block; }
+.top-menu-dropdown a { display: block; padding: 10px 14px; font-size: 13px; color: var(--fg-1); text-decoration: none; }
+.top-menu-dropdown a:hover { background: var(--neutral-100); }
+
+main { max-width: 880px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; padding: 32px 48px 48px; box-sizing: border-box; }
+
+/* Same navy/logo/link footer on every page -- imported from the
+   "Product Lander" marketing-site mockup, same family as the About
+   page's explainer loops. Its own "Privacy" link had nothing to point
+   at yet (no privacy page exists) so it's left out until one does; "Send
+   feedback" points at the real feedback card already on index.html
+   rather than duplicating that feature here. */
+.app-footer { background: var(--surface-brand); border-top: 1px solid rgba(255, 255, 255, 0.12); margin-top: auto; }
+.app-footer-inner { max-width: 880px; margin: 0 auto; padding: 20px 48px; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+.app-footer-logo { height: 20px; width: auto; display: block; }
+.app-footer-links { display: flex; gap: 24px; }
+.app-footer-link { color: var(--brand-200); font-size: 13px; font-weight: 600; text-decoration: none; }
+.app-footer-link:hover { color: var(--neutral-0); }
+
+/* Side by side and compact instead of two full cards -- each tile is
+   just enough to identify the action and get to its own page, where
+   the actual explanation and controls live. */
+.scan-tiles-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.scan-tile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: var(--surface-card);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-subtle);
+  padding: 16px 18px;
+  box-sizing: border-box;
+  text-decoration: none;
+  color: var(--fg-1);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.scan-tile:hover { border-color: var(--border-strong); box-shadow: var(--shadow-lg); color: var(--fg-1); }
+.scan-tile.disabled { pointer-events: none; opacity: 0.45; }
+.scan-tile-label { display: flex; flex-direction: column; gap: 2px; }
+.scan-tile-title { font-family: var(--font-display); font-size: 13px; text-transform: uppercase; letter-spacing: 0.01em; }
+.scan-tile-sub { font-size: 11.5px; color: var(--fg-2); line-height: 1.4; }
+
+/* The Baseline/Spy icons and their teal accents were designed as
+   standalone SVGs where every moving piece plays constantly. Here they
+   default to paused (a stroke-lined still image) and only play on
+   rollover, or on the tile itself while its scan is actually running
+   -- see .scan-icon-tile.playing below, toggled from renderer.js. The
+   animations live in named classes rather than inline `style` so this
+   pause/play override can win without needing !important. */
+.scan-icon-tile { width: 40px; height: 40px; flex: none; color: var(--fg-1); }
+.scan-icon-tile.large { width: 72px; height: 72px; margin: 0 auto 14px; display: block; }
+.scan-icon-tile.wide { width: 100px; height: 40px; }
+.scan-icon-tile svg { width: 100%; height: 100%; }
+.scan-icon-tile [class*="bl-"],
+.scan-icon-tile [class*="sv-"],
+.scan-icon-tile [class*="pr-"],
+.scan-icon-tile [class*="cf-"] {
+  animation-play-state: paused;
+}
+.scan-tile:hover .scan-icon-tile [class*="bl-"],
+.scan-tile:hover .scan-icon-tile [class*="sv-"],
+.card:hover .scan-icon-tile [class*="pr-"],
+.card:hover .scan-icon-tile [class*="cf-"],
+.scan-icon-tile.playing [class*="bl-"],
+.scan-icon-tile.playing [class*="sv-"],
+.scan-icon-tile.playing [class*="pr-"],
+.scan-icon-tile.playing [class*="cf-"] {
+  animation-play-state: running;
+}
+@keyframes bl-bar { 0%, 100% { transform: scaleY(0.35); } 50% { transform: scaleY(1); } }
+@keyframes bl-sweep { 0% { transform: translateX(-9px); opacity: 0; } 12% { opacity: 1; } 88% { opacity: 1; } 100% { transform: translateX(9px); opacity: 0; } }
+@keyframes sv-spin { to { transform: rotate(360deg); } }
+@keyframes sv-ping { 0%, 100% { opacity: 0.15; } 45% { opacity: 1; } }
+.bl-bar-1 { animation: bl-bar 1.8s ease-in-out infinite; }
+.bl-bar-2 { animation: bl-bar 1.8s ease-in-out 0.18s infinite; }
+.bl-bar-3 { animation: bl-bar 1.8s ease-in-out 0.36s infinite; }
+.bl-bar-4 { animation: bl-bar 1.8s ease-in-out 0.54s infinite; }
+.bl-sweep { animation: bl-sweep 2.6s ease-in-out infinite; }
+.sv-spin { animation: sv-spin 4s linear infinite; }
+.sv-ping-1 { animation: sv-ping 2s ease-in-out infinite; }
+.sv-ping-2 { animation: sv-ping 2s ease-in-out 1s infinite; }
+
+/* Put On A Persona: a face sits fixed in a marked slot while four masks
+   pass through it one at a time -- the real face dims under each one
+   and brightens again between them. Wide instead of square (see
+   .scan-icon-tile.wide below), since this is the widest mark in the
+   set -- the thing the app is actually for. */
+@keyframes pr-pass { 0% { transform: translateX(46px); opacity: 0; } 3% { opacity: 1; } 9%, 16% { transform: translateX(0); opacity: 1; } 22% { opacity: 1; } 25%, 100% { transform: translateX(-46px); opacity: 0; } }
+@keyframes pr-under { 0%, 28% { opacity: 1; } 38%, 62% { opacity: 0.18; } 72%, 100% { opacity: 1; } }
+/* opacity:0 here (not just in the keyframes) matters because this
+   pauses and resumes via hover instead of looping continuously like
+   the original design canvas -- without it, a mask whose staggered
+   delay hasn't elapsed yet renders at CSS's own default opacity (1,
+   fully visible) the whole time it's paused/pending, instead of
+   hidden, so multiple not-yet-active masks show at once. */
+.pr-pass { animation: pr-pass 7.2s cubic-bezier(0.5, 0, 0.5, 1) infinite; opacity: 0; }
+.pr-under { animation: pr-under 1.8s linear infinite; }
+
+/* The Great Confuser: one clean signal goes into the box, three
+   contradictory ones come out headed different directions, and a
+   couple of stray "?" marks pop up nearby -- nobody involved knows
+   where anything went. */
+@keyframes cf-dash { to { stroke-dashoffset: -44; } }
+@keyframes cf-jitter {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  20% { transform: translate(1.6px, -1.8px) rotate(6deg); }
+  40% { transform: translate(-1.8px, 1.2px) rotate(-7deg); }
+  60% { transform: translate(1.1px, 1.8px) rotate(4deg); }
+  80% { transform: translate(-1.3px, -1.1px) rotate(-5deg); }
+}
+@keyframes cf-scram {
+  0%, 100% { d: path("M19.5 24h10"); }
+  33% { d: path("M19.5 20.5l3.3 7 3.3-7 3.4 7"); }
+  66% { d: path("M19.5 27.5l3.3-7 3.3 7 3.4-7"); }
+}
+@keyframes cf-glitch {
+  0%, 100% { opacity: 0; transform: translate(0, 0); }
+  18% { opacity: 0.9; transform: translate(-2.4px, 1.6px); }
+  36% { opacity: 0; }
+  54% { opacity: 0.9; transform: translate(2.6px, -1.4px); }
+  72% { opacity: 0; }
+}
+@keyframes cf-mark { 0%, 100% { opacity: 0.25; transform: scale(0.85) rotate(-8deg); } 50% { opacity: 1; transform: scale(1.1) rotate(9deg); } }
+.cf-jitter { animation: cf-jitter 0.34s steps(1, end) infinite; }
+.cf-scram { animation: cf-scram 0.9s steps(1, end) infinite; }
+.cf-glitch { animation: cf-glitch 0.5s steps(1, end) infinite; }
+.cf-mark { animation: cf-mark 1.7s ease-in-out infinite; }
+.cf-mark-delay { animation-delay: 0.85s; }
+.cf-dash-in { animation: cf-dash 2.2s linear infinite; }
+.cf-dash-out-1 { animation: cf-dash 1.5s linear infinite; }
+.cf-dash-out-2 { animation: cf-dash 1.1s linear infinite; }
+.cf-dash-out-3 { animation: cf-dash 1.8s linear infinite; }
+
+.card-icon-row { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-bottom: 6px; text-align: center; }
+.card-icon-row h2 { margin: 0; }
+.card-icon-row + p { text-align: center; }
+/* Body copy dims while The Great Confuser is locked, same as a
+   disabled button -- but not the heading or the icon above it, which
+   stay fully visible either way. */
+.card-confuser.locked > p { opacity: 0.5; }
+
+.card {
+  background: var(--surface-card);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-subtle);
+  padding: 22px;
+  box-sizing: border-box;
+}
+.card h2 { font-family: var(--font-display); font-size: 16px; margin: 0 0 6px; text-transform: uppercase; letter-spacing: 0.01em; }
+.card > p { margin: 0 0 14px; font-size: 13px; color: var(--fg-2); line-height: 1.5; }
+
+/* The hero's own navy instead of the default white card -- used by
+   The Great Confuser (the biggest action on the home page) and by
+   the baseline/spy pages (each is its own dedicated moment, same as
+   the hero). Everything below needs its colors flipped for that dark
+   background. */
+.card-navy { background: var(--brand-900); color: var(--fg-on-brand); }
+.card-navy > p { color: rgba(255, 255, 255, 0.8); }
+.card-navy .scan-icon-tile { color: var(--fg-on-brand); }
+.card-navy .button-outline {
+  color: var(--fg-on-brand);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.35);
+}
+.card-navy label.field span { color: rgba(255, 255, 255, 0.75); }
+#confuserStatus {
+  color: rgba(255, 255, 255, 0.75);
+  text-align: center;
+}
+#confuserButton { display: block; margin: 0 auto; }
+
+label.field { display: flex; flex-direction: column; gap: 5px; }
+label.field span { font-weight: 600; font-size: 11px; color: var(--fg-2); }
+input[type="text"], textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border-default);
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--fg-1);
+  background: var(--neutral-0);
+  outline: none;
+}
+.field-row { display: grid; grid-template-columns: 1.6fr 1fr; gap: 14px; }
+textarea { height: 80px; font-family: monospace; font-size: 12px; margin-top: 12px; }
+
+.checkbox-row { display: flex; align-items: center; gap: 6px; }
+.checkbox-row label { margin: 0; font-size: 13px; }
+/* Background Mode's 2x / 5x / 10x / 98x choice, on the Settings page. */
+.runs-per-day-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 18px; margin-top: 12px; }
+.runs-per-day-title { font-size: 13px; font-weight: 600; }
+.runs-per-day-row label { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; }
+.runs-per-day-row label:has(input:disabled) { opacity: 0.5; }
+input[type="checkbox"], input[type="radio"] { width: 17px; height: 17px; accent-color: var(--brand-900); }
+
+button {
+  font-family: var(--font-body);
+  font-weight: 600;
+  border: none;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+button:disabled { cursor: not-allowed; opacity: 0.45; }
+.button-accent { padding: 12px 24px; font-size: 15px; background: var(--accent-500); color: var(--fg-on-accent); }
+.button-accent.small { padding: 8px 16px; font-size: 13px; flex-shrink: 0; }
+.button-outline { padding: 9px 18px; font-size: 13px; background: transparent; color: var(--fg-1); box-shadow: inset 0 0 0 1.5px var(--border-strong); }
+.button-outline.small { padding: 6px 14px; font-size: 12px; }
+
+.run-row { display: flex; align-items: center; gap: 14px; margin-top: 16px; }
+.copy-report-button { display: block; margin-top: 10px; }
+
+.progress-track {
+  height: 14px;
+  background: var(--neutral-200);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  width: 0%;
+  background: repeating-linear-gradient(135deg, var(--teal-500) 0 10px, var(--teal-300) 10px 20px);
+  background-size: 28px 28px;
+  border-radius: var(--radius-pill);
+  transition: width 0.6s ease;
+}
+.progress-fill.maxed { background: #1e8e5a; }
+.progress-fill.rank-up { animation: progress-pop 0.9s ease; }
+@keyframes progress-pop { 0% { transform: scaleY(1); } 35% { transform: scaleY(1.8); } 100% { transform: scaleY(1); } }
+.streak-badge { flex-shrink: 0; font-size: 11px; font-weight: 600; color: var(--fg-2); background: var(--neutral-100); padding: 3px 10px; border-radius: var(--radius-pill); white-space: nowrap; }
+.streak-badge.active { color: var(--fg-on-accent); background: var(--accent-500); }
+
+/* One wrapping line (badge, title, and the caught-domains list all
+   inline) instead of a header line plus a separate list line below
+   it -- this section is usually just "0 ... None yet.", so it isn't
+   worth two lines by default. */
+.surveillance-watch { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border-subtle); display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; }
+.surveillance-badge {
+  flex-shrink: 0;
+  min-width: 22px;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 12px;
+  background: var(--neutral-100);
+  color: var(--fg-2);
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+}
+.surveillance-badge.caught { background: #d13c3c; color: var(--neutral-0); }
+.surveillance-watch-title { font-size: 13px; font-weight: 600; }
+.surveillance-watch-list { font-size: 12px; color: var(--fg-2); line-height: 1.5; }
+#confuserStatus, #analyzeStatus, #trackerAnalyzeStatus, #saveStatus, #personaRunStatus, #scanResultStatus, #frankSendStatus, #feedbackStatus, #precheckStatus { font-size: 13px; color: var(--fg-2); }
+#confuserStatus:empty, #analyzeStatus:empty, #trackerAnalyzeStatus:empty, #saveStatus:empty, #personaRunStatus:empty, #scanResultStatus:empty, #frankSendStatus:empty, #feedbackStatus:empty, #precheckStatus:empty { display: none; }
+#confuserStatus.error, #analyzeStatus.error, #trackerAnalyzeStatus.error, #saveStatus.error, #personaRunStatus.error, #scanResultStatus.error, #frankSendStatus.error, #feedbackStatus.error, #precheckStatus.error { color: #d13c3c; }
+#confuserStatus.ok, #analyzeStatus.ok, #trackerAnalyzeStatus.ok, #saveStatus.ok, #personaRunStatus.ok, #scanResultStatus.ok, #frankSendStatus.ok, #feedbackStatus.ok, #precheckStatus.ok { color: #1e8e5a; }
+/* Not #saveStatus -- that one sits inline next to a button in a
+   .run-row, where a top margin would push it out of vertical
+   alignment. */
+#confuserStatus, #analyzeStatus, #trackerAnalyzeStatus, #personaRunStatus, #scanResultStatus, #frankSendStatus, #feedbackStatus, #precheckStatus { margin-top: 10px; }
+/* personaRunStatus is the one status line that sits above its card's
+   main content (the persona roster) rather than below it -- needs space
+   under it too, so a running persona's name doesn't crowd the buttons
+   grid right beneath it. */
+#personaRunStatus:not(:empty) { margin-bottom: 10px; }
+/* Same reduced look as a locked persona's "🔒 X pts" label. */
+#confuserLockLabel { font-size: 10px; font-weight: 600; opacity: 0.65; margin-top: 6px; text-align: center; }
+#confuserLockLabel:empty { display: none; }
+
+.persona-buttons { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 8px; }
+.persona-buttons button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 86px;
+  text-align: center;
+}
+.persona-icon-tile {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--brand-900);
+  color: var(--neutral-0);
+}
+.persona-icon-tile svg { width: 19px; height: 19px; }
+/* Locked -- a question mark on a muted tile, plus a small padlock badge,
+   instead of the persona's real glyph. */
+.persona-icon-tile.locked {
+  position: relative;
+  background: var(--neutral-100);
+  border: 1px solid var(--border-subtle);
+  color: var(--neutral-300);
+}
+.persona-lock-badge {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 15px;
+  height: 15px;
+  border-radius: 999px;
+  background: var(--neutral-0);
+  border: 1px solid var(--border-default);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--neutral-400);
+}
+.persona-lock-badge svg { width: 8px; height: 8px; }
+/* A persona's own button fills in with one of three colors depending on
+   how many times it's actually been run -- 1 run is teal (the same
+   "surveillance tech" register teal already carries elsewhere in this
+   file: the scan/spy icons, the live-log sweep), 2 is --accent-500's
+   amber, 3 or more is --orange-500. Not amber at 1 run on purpose: amber
+   already means "FrankPoints" everywhere else in this file, and the
+   first run of a persona isn't a points event by itself. Capped at 3 --
+   a 4th color (or an uncapped scale) would need real evidence a run
+   count that high is common enough to be worth designing for. */
+.persona-buttons button.persona-run-1 {
+  background: var(--teal-500);
+  color: var(--fg-on-accent);
+  box-shadow: none;
+}
+.persona-buttons button.persona-run-2 {
+  background: var(--accent-500);
+  color: var(--fg-on-accent);
+  box-shadow: none;
+}
+.persona-buttons button.persona-run-3-plus {
+  background: var(--orange-500);
+  color: var(--fg-on-accent);
+  box-shadow: none;
+}
+.persona-buttons button.persona-run-1:disabled,
+.persona-buttons button.persona-run-2:disabled,
+.persona-buttons button.persona-run-3-plus:disabled {
+  opacity: 1;
+}
+.persona-buttons button.persona-run-1 .persona-icon-tile { background: var(--fg-on-accent); color: var(--teal-500); }
+.persona-buttons button.persona-run-2 .persona-icon-tile { background: var(--fg-on-accent); color: var(--accent-500); }
+.persona-buttons button.persona-run-3-plus .persona-icon-tile { background: var(--fg-on-accent); color: var(--orange-500); }
+.persona-lock-label { font-size: 10px; font-weight: 600; opacity: 0.65; }
+.persona-lock-label:empty { display: none; }
+.persona-name:empty { display: none; }
+/* A run count, not a checkmark -- a checkmark reads as "done," which
+   discourages running a persona again rather than encouraging it. */
+.persona-run-count { font-size: 10px; font-weight: 600; opacity: 0.85; }
+.persona-run-count:empty { display: none; }
+
+.roster-summary { font-size: 13px; font-weight: 600; color: var(--fg-2); margin: 0 0 16px; }
+
+.rank-ladder { display: flex; flex-direction: column; gap: 8px; }
+.rank-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+}
+.rank-row.current { background: var(--accent-500); border-color: transparent; }
+.rank-row.current .rank-title, .rank-row.current .rank-points, .rank-row.current .rank-status { color: var(--fg-on-accent); }
+.rank-row.locked .rank-title { opacity: 0.55; }
+.rank-title { font-family: var(--font-display); font-size: 12px; text-transform: uppercase; letter-spacing: 0.01em; }
+.rank-points { font-size: 11px; color: var(--fg-2); flex: 1; }
+.rank-status { font-size: 11px; font-weight: 600; color: var(--fg-2); white-space: nowrap; }
+
+#analyzeStatus, #analyzeResults, #trackerAnalyzeStatus, #trackerAnalyzeResults { margin-top: 12px; }
+.trend-item { padding: 14px 0; border-top: 1px solid var(--border-subtle); }
+.trend-item:first-child { border-top: none; }
+.trend-item h3 { margin: 0 0 4px; font-size: 13px; font-weight: 600; }
+.trend-line { font-size: 12px; color: var(--fg-2); line-height: 1.6; }
+
+/* A setup instruction that needs to stand apart from the surrounding
+   card copy -- same muted-gray fill as .persona-icon-tile.locked and
+   the surveillance badges, not a new color, just reused for "this is
+   its own callout" instead of "this is a locked/caught state". */
+.setup-tip { background: var(--neutral-100); border-radius: var(--radius-md); padding: 12px 14px; font-size: 12px; color: var(--fg-2); line-height: 1.6; }
+.trend-empty { font-size: 13px; color: var(--fg-2); }
+
+.trend-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-size: 12px;
+  color: var(--teal-500);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.trend-details { margin-top: 10px; }
+.trend-details summary { font-size: 12px; font-weight: 600; color: var(--fg-2); cursor: pointer; }
+.trend-details .trend-item:first-of-type { border-top: none; margin-top: 10px; }
+
+/* Highlights -- one card per product/page instead of a single dense
+   sentence, so the number that actually matters (the dollar gap) reads
+   at a glance instead of getting buried in a run-on parenthetical. */
+.highlight-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+.highlight-card {
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 12px;
+}
+.highlight-name { font-size: 13px; font-weight: 600; color: var(--fg-1); }
+.highlight-domain { font-size: 11px; color: var(--fg-2); margin-top: 1px; }
+
+.gap-row { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border-subtle); }
+.gap-row:first-of-type { margin-top: 8px; }
+.gap-row-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.gap-kind { font-size: 11px; color: var(--fg-2); text-transform: uppercase; letter-spacing: 0.02em; }
+.gap-amount { font-size: 13px; font-weight: 700; color: var(--fg-1); text-align: right; }
+.gap-amount-real { color: var(--accent-500); }
+
+.badge {
+  display: inline-block;
+  margin-top: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.badge-persistent { background: var(--teal-500); color: var(--fg-on-accent); }
+.badge-tentative { background: var(--neutral-200); color: var(--fg-2); }
+/* Outlined rather than filled, like badge-tentative -- "no history yet"
+   reads differently from "seen a few times but inconsistent," and a
+   solid pill in nearly the same gray as badge-tentative made the two
+   impossible to tell apart at a glance. */
+.badge-new { background: transparent; color: var(--fg-2); border: 1px dashed var(--border-default); }
+
+.highlight-footer { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border-subtle); }
+/* A plain caption under a highlight/tracker card's own rows -- unlike
+   .highlight-footer, no top border, since there's no link sitting under
+   it to separate from -- just a bit more room above the text. */
+.highlight-note { margin-top: 8px; font-size: 11px; color: var(--fg-2); line-height: 1.5; }
+/* A wrapping row of small pills under a card -- e.g. the AI-pricer
+   catch signals on progress.html, when more than one fired at once. */
+.badge-row { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
+/* Unlike a short persistence/category badge, this text can be a whole
+   "Company (domain.com)" string -- long enough to overflow the card if
+   it's forced onto one line, so this one wraps instead of clipping. */
+.badge-row .badge { margin-top: 0; white-space: normal; text-align: left; max-width: 100%; }
+
+/* Your scans -- a clean row list instead of one run-on line per scan. */
+.scan-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.scan-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  background: var(--surface-sunken);
+  border-radius: var(--radius-md);
+}
+.scan-row-info { display: flex; align-items: baseline; gap: 10px; }
+.scan-row-date { font-size: 12px; font-weight: 600; color: var(--fg-1); }
+.scan-row-count { font-size: 11px; color: var(--fg-2); }
+
+/* Persona weights and the category breakdown -- same "name left, a
+   number right, an optional note underneath" row shape, reused for both
+   since they're the same kind of small table even though the numbers
+   mean different things. */
+.info-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.info-row { padding: 8px 10px; background: var(--surface-sunken); border-radius: var(--radius-md); }
+.info-row-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.info-name { font-size: 12px; font-weight: 600; color: var(--fg-1); }
+.info-value { font-size: 12px; font-weight: 700; color: var(--fg-1); white-space: nowrap; }
+.info-note { margin-top: 4px; font-size: 11px; color: var(--fg-2); line-height: 1.5; }
+
+.trend-line strong { color: var(--fg-1); font-weight: 700; }
+
+/* Opened by clicking a persona in the roster (see openPersonaModal in
+   renderer.js) -- one shared modal, repopulated per persona rather than
+   twenty of these sitting in the DOM at once. */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+}
+/* display:flex above would otherwise override the browser's default
+   [hidden]{display:none} -- any author rule setting display beats it. */
+.modal-overlay[hidden] { display: none; }
+.modal {
+  position: relative;
+  background: var(--surface-card);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  padding: 24px;
+  width: 320px;
+  max-width: calc(100vw - 40px);
+  box-sizing: border-box;
+}
+.modal h2 { font-family: var(--font-display); font-size: 16px; margin: 0 16px 6px 0; text-transform: uppercase; letter-spacing: 0.01em; }
+.modal > p { margin: 0 0 14px; font-size: 13px; color: var(--fg-2); line-height: 1.5; }
+.modal hr { border: none; border-top: 1px solid var(--border-subtle); margin: 16px 0; }
+.modal-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  background: none;
+  border: none;
+  font-size: 20px;
+  line-height: 1;
+  color: var(--fg-2);
+  cursor: pointer;
+  padding: 4px;
+}
+#personaModalRunStatus, #personaModalUrlStatus { margin-top: 10px; font-size: 13px; }
+#personaModalUrlSection input { margin-bottom: 8px; }
+
+.setup-page { max-width: 560px; margin: 0 auto; padding: 40px 32px; }
+.setup-nav { margin-bottom: 20px; font-size: 13px; font-weight: 600; }
+/* analysis.html uses this same back-link nav but sits directly in
+   body instead of inside .setup-page (its cards use main's wider
+   880px layout instead), so it needs its own width/alignment to
+   match main below it. */
+body > .setup-nav { max-width: 880px; margin: 24px auto 0; padding: 0 48px; box-sizing: border-box; }
+.setup-success { display: none; margin-top: 16px; font-size: 13px; color: #1e8e5a; }
+
+/* About page explainer loops -- pure CSS/SVG animations imported from
+   the "About Animations" Claude Design mockup and hand-translated here
+   (see about.html); the mockup's own --accent-500 override (aliased to
+   FrankOS's real --teal-500 value) is applied directly against
+   --teal-500/--teal-300/--teal-700 instead, so these loops use FrankOS's
+   real tokens rather than carrying their own local override. */
+.about-loop-block { display: flex; flex-direction: column; align-items: center; gap: 12px; margin: 22px auto; max-width: 400px; }
+.about-loop-frame { width: 100%; max-width: 400px; aspect-ratio: 400 / 267; border-radius: 15px; overflow: hidden; flex: none; }
+.about-loop-inner { position: relative; width: 480px; height: 320px; border-radius: 18px; overflow: hidden; transform: scale(0.833333); transform-origin: top left; flex: none; }
+
+@keyframes flow { to { stroke-dashoffset: -20; } }
+@keyframes a1-dot { 0%, 100% { opacity: .28; } 10% { opacity: 1; } 26% { opacity: .28; } }
+@keyframes a1-r1 { 0%, 15% { opacity: 0; transform: translateY(7px); } 20%, 90% { opacity: 1; transform: none; } 97%, 100% { opacity: 0; transform: translateY(0); } }
+@keyframes a1-r2 { 0%, 25% { opacity: 0; transform: translateY(7px); } 30%, 90% { opacity: 1; transform: none; } 97%, 100% { opacity: 0; transform: translateY(0); } }
+@keyframes a1-r3 { 0%, 35% { opacity: 0; transform: translateY(7px); } 40%, 90% { opacity: 1; transform: none; } 97%, 100% { opacity: 0; transform: translateY(0); } }
+@keyframes a1-stamp { 0%, 52% { opacity: 0; transform: rotate(-13deg) scale(2.6); } 59% { opacity: 1; transform: rotate(-13deg) scale(.92); } 64%, 90% { opacity: 1; transform: rotate(-13deg) scale(1); } 97%, 100% { opacity: 0; transform: rotate(-13deg) scale(1); } }
+@keyframes a2-slot { 0% { opacity: 0; transform: translateY(9px) scale(.86); } 4%, 17% { opacity: 1; transform: none; } 21%, 100% { opacity: 0; transform: translateY(-9px) scale(.86); } }
+@keyframes a3-sweep { 0% { transform: translateY(-14px); opacity: 0; } 8% { opacity: 1; } 50% { opacity: 1; } 58%, 100% { transform: translateY(212px); opacity: 0; } }
+@keyframes a3-eye { 0%, 12% { opacity: .3; transform: scale(1); } 18% { opacity: 1; transform: scale(1.5); } 30%, 100% { opacity: .3; transform: scale(1); } }
+@keyframes a3-t1 { 0%, 22% { opacity: 0; transform: translateX(-8px); } 28%, 92% { opacity: 1; transform: none; } 98%, 100% { opacity: 0; transform: translateX(0); } }
+@keyframes a3-t2 { 0%, 32% { opacity: 0; transform: translateX(-8px); } 38%, 92% { opacity: 1; transform: none; } 98%, 100% { opacity: 0; transform: translateX(0); } }
+@keyframes a3-t3 { 0%, 42% { opacity: 0; transform: translateX(-8px); } 48%, 92% { opacity: 1; transform: none; } 98%, 100% { opacity: 0; transform: translateX(0); } }
+@keyframes a3-hit { 0%, 62% { opacity: 0; transform: scale(.6); } 68% { opacity: 1; transform: scale(1.1); } 73%, 92% { opacity: 1; transform: scale(1); } 98%, 100% { opacity: 0; transform: scale(1); } }
+@keyframes a3-lean { 0%, 76% { opacity: 0; transform: translateX(-6px); } 82%, 94% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateX(0); } }
+@keyframes a4-bar { 0%, 8% { transform: scaleY(.1); } 24% { transform: scaleY(1.06); } 30%, 100% { transform: scaleY(1); } }
+@keyframes a4-scan { 0% { transform: translateX(0); opacity: 0; } 6% { opacity: 1; } 40% { opacity: 1; } 48%, 100% { transform: translateX(178px); opacity: 0; } }
+@keyframes a4-pop { 0%, 50% { opacity: 0; transform: scale(.45); } 57% { opacity: 1; transform: scale(1.18); } 62%, 92% { opacity: 1; transform: scale(1); } 98%, 100% { opacity: 0; transform: scale(1); } }
+@keyframes a4-fill { 0%, 52% { width: 9%; } 70%, 100% { width: 64%; } }
+@keyframes a5-orbit { 0% { transform: rotate(0deg); } 22% { transform: rotate(34deg); } 100% { transform: rotate(784deg); } }
+@keyframes a5-anti { 0% { transform: rotate(0deg); } 22% { transform: rotate(-34deg); } 100% { transform: rotate(-784deg); } }
+@keyframes a5-jit { 0%, 100% { transform: translate(0,0); } 25% { transform: translate(1.6px,-1.4px); } 50% { transform: translate(-1.5px,1.2px); } 75% { transform: translate(1.1px,1.6px); } }
+@keyframes a5-w1 { 0% { width: 78%; } 20% { width: 34%; } 40% { width: 90%; } 60% { width: 22%; } 80% { width: 64%; } 100% { width: 78%; } }
+@keyframes a5-w2 { 0% { width: 42%; } 20% { width: 86%; } 40% { width: 28%; } 60% { width: 70%; } 80% { width: 38%; } 100% { width: 42%; } }
+@keyframes a5-q { 0%, 100% { opacity: .35; transform: scale(.94); } 50% { opacity: 1; transform: scale(1.06); } }
+
+/* The Great Confuser's explainer loop (a5-* above), reused as this
+   card's own image on the main page -- see index.html's .confuser-loop,
+   built from the same about-loop-block/-frame/-inner layout as the About
+   page's copy of it. Unlike that always-playing copy, this one starts
+   paused and only plays on hover (or while the real scan is actually
+   running -- confuserCardIcon's "playing" class, toggled from
+   renderer.js, same id the old small icon used to carry). Named classes
+   instead of inline `style="animation:..."`, same reasoning as
+   .scan-icon-tile above: a pause can't win over an inline style's own
+   animation shorthand without !important. */
+.confuser-loop .gc-orbit, .confuser-loop .gc-anti, .confuser-loop .gc-jit,
+.confuser-loop .gc-w1, .confuser-loop .gc-w2, .confuser-loop .gc-q {
+  animation-play-state: paused;
+}
+.card:hover .confuser-loop .gc-orbit, .card:hover .confuser-loop .gc-anti, .card:hover .confuser-loop .gc-jit,
+.card:hover .confuser-loop .gc-w1, .card:hover .confuser-loop .gc-w2, .card:hover .confuser-loop .gc-q,
+.confuser-loop.playing .gc-orbit, .confuser-loop.playing .gc-anti, .confuser-loop.playing .gc-jit,
+.confuser-loop.playing .gc-w1, .confuser-loop.playing .gc-w2, .confuser-loop.playing .gc-q {
+  animation-play-state: running;
+}
+.gc-orbit { animation: a5-orbit 6s cubic-bezier(.6,0,.75,.35) infinite; }
+.gc-anti { animation: a5-anti 6s cubic-bezier(.6,0,.75,.35) infinite; }
+.gc-jit { animation: a5-jit .28s steps(1,end) infinite; }
+.gc-w1 { animation: a5-w1 .45s steps(1,end) infinite; }
+.gc-w2 { animation: a5-w2 .45s steps(1,end) infinite; }
+.gc-q { animation: a5-q .5s ease-in-out infinite; }
+@keyframes a6-cursor { 0% { transform: translate(96px,160px); } 8% { transform: translate(168px,112px); } 14%, 100% { transform: translate(168px,112px); } }
+@keyframes a6-idle { 0%, 20% { opacity: 0; transform: translateY(5px); } 28%, 50% { opacity: 1; transform: none; } 58%, 100% { opacity: 0; transform: translateY(0); } }
+@keyframes a6-show { 0%, 46% { opacity: 0; transform: scale(.4); } 54%, 100% { opacity: 1; transform: scale(1); } }
+@keyframes a6-pulse { 0%, 100% { opacity: .3; transform: scale(1); } 50% { opacity: 1; transform: scale(1.12); } }
+@keyframes a6-pop { 0%, 58% { opacity: 0; transform: translateY(-7px) scale(.95); } 65%, 92% { opacity: 1; transform: none; } 98%, 100% { opacity: 0; transform: translateY(0) scale(1); } }
+@keyframes a6-tick { 0%, 68% { opacity: 0; } 74%, 100% { opacity: 1; } }
