@@ -12,7 +12,19 @@ runButton.addEventListener('click', async () => {
   precheckStatusDiv.className = '';
   runButton.disabled = true;
 
-  const precheck = await window.harnessAPI.precheck();
+  const customUrls = customUrlsTextarea.value
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const formValues = {
+    useDefaultUrls: false,
+    customUrls,
+    saveReport: saveReportCheckbox.checked,
+  };
+
+  // The URLs go to precheck too, so a typo like a missing https:// shows
+  // up here instead of being lost after navigating away.
+  const precheck = await window.harnessAPI.precheck(formValues);
   if (!precheck.ok) {
     precheckStatusDiv.textContent = precheck.error;
     precheckStatusDiv.className = 'error';
@@ -20,15 +32,6 @@ runButton.addEventListener('click', async () => {
     return;
   }
 
-  const customUrls = customUrlsTextarea.value
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean);
-
-  window.harnessAPI.run({
-    useDefaultUrls: false,
-    customUrls,
-    saveReport: saveReportCheckbox.checked,
-  });
+  window.harnessAPI.run(formValues);
   window.location.href = 'index.html?activity=spy';
 });

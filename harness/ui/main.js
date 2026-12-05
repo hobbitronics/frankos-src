@@ -7,9 +7,12 @@
 // showWindow() / registerIpcHandlers() below for this half's entry
 // points.
 
-const { app, BrowserWindow, ipcMain, clipboard, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, clipboard, shell, dialog } = require('electron');
 const fs = require('fs');
 const path = require('path');
+const { isAppPage, protectWindow, resolveReportPath } = require('./security');
+const { isHttpUrl } = require('../../lib/safe-links');
+const { acquireBrowserLock, isBrowserLockHeld } = require('../../lib/browser-lock');
 // Must run before any other local module -- several of them compute
 // their own user-data file paths (see lib/app-paths.js) the moment
 // they're first required, which would make this think there's nothing
@@ -295,17 +298,14 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
+      sandbox: true,
     },
   });
   // A link to somewhere outside the app (e.g. the footer's "Support
-  // FrankOS" link) should open in the operator's real browser, not
-  // navigate this window away from FrankOS itself -- this covers every
-  // page the window ever loads, not just the one it's on when created,
-  // since it's set on the window's webContents rather than per-page.
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url);
-    return { action: 'deny' };
-  });
+  // FrankOS" link) opens in the operator's real browser instead of a new
+  // Electron window; anything other than an https: link is just blocked.
+  // See protectWindow in security.js.
+  protectWindow(win, { openExternal: (url) => shell.openExternal(url) });
   // First boot (or anytime the Chrome profile settings have been
   // cleared/never set) lands on the settings page instead of the scan
   // page — there's nothing useful to do here until that's filled in.
@@ -373,6 +373,16 @@ function showAboutPage() {
 // filesystem path back in.
 let lastReportPath = null;
 
+function handle(channel, handler) {
+  ipcMain.handle(channel, (event, ...args) => {
+    if (!win || win.isDestroyed() || event.sender !== win.webContents ||
+        !event.senderFrame || event.senderFrame !== win.webContents.mainFrame || !isAppPage(event.senderFrame.url)) {
+      throw new Error('Untrusted IPC sender.');
+    }
+    return handler(event, ...args);
+  });
+}
+
 // All of this window's IPC handlers -- registered once, by main.js,
 // regardless of how many times the window itself gets closed and
 // reopened via showWindow() above (ipcMain.handle would throw on a
@@ -382,7 +392,44 @@ function registerIpcHandlers() {
   if (ipcHandlersRegistered) return;
   ipcHandlersRegistered = true;
 
-  ipcMain.handle('harness:get-defaults', () => {
+  // The result of the most recent scan until a page claims it. A scan
+  // started from baseline.html/spy.html can finish (an instant rejection,
+  // or Cancel in the confirmation dialog) before index.html has loaded and
+  // registered its harness:done listener, and that broadcast is then lost.
+  // index.html claims this on load instead. Cleared synchronously when the
+  // next harness:run arrives, which is always before the page it navigates
+  // to can ask, so a stale result is never handed out.
+  let unclaimedScanResult = null;
+
+  function publishScanResult(sender, result) {
+    unclaimedScanResult = result;
+    sender.send('harness:done', result);
+    return result;
+  }
+
+  handle('harness:claim-result', () => {
+    const result = unclaimedScanResult;
+    unclaimedScanResult = null;
+    return result;
+  });
+
+  function handleBrowserRun(channel, handler) {
+    handle(channel, async (event, ...args) => {
+      if (channel === 'harness:run') unclaimedScanResult = null;
+      const release = acquireBrowserLock();
+      if (!release) {
+        const result = { ok: false, error: 'A browser session is already running.' };
+        return channel === 'harness:run' ? publishScanResult(event.sender, result) : result;
+      }
+      try {
+        return await handler(event, ...args);
+      } finally {
+        release();
+      }
+    });
+  }
+
+  handle('harness:get-defaults', () => {
     const freshConfig = getFreshConfig();
     return {
       chromeProfileDir: freshConfig.chromeProfileDir === 'REPLACE_ME' ? '' : freshConfig.chromeProfileDir,
@@ -391,8 +438,12 @@ function registerIpcHandlers() {
     };
   });
 
-  ipcMain.handle('setup:save', (event, values) => {
-    const chromeProfileDir = (values.chromeProfileDir || '').trim();
+  handle('setup:save', (event, values) => {
+    if (!values || typeof values.chromeProfileDir !== 'string' ||
+        (values.chromeProfileDirectoryName != null && typeof values.chromeProfileDirectoryName !== 'string')) {
+      return { ok: false, error: 'Invalid Chrome profile settings.' };
+    }
+    const chromeProfileDir = values.chromeProfileDir.trim();
     if (!chromeProfileDir) {
       return { ok: false, error: 'Chrome profile folder is required.' };
     }
@@ -415,14 +466,37 @@ function registerIpcHandlers() {
     return null;
   }
 
+  // Shape and URL checks on the scan form, shared by harness:precheck and
+  // harness:run so a bad URL is reported on the page the operator typed it
+  // on, not lost after navigating away.
+  function getFormValuesError(formValues) {
+    if (!formValues || typeof formValues.useDefaultUrls !== 'boolean') {
+      return 'Invalid scan settings.';
+    }
+    if (formValues.useDefaultUrls) return null;
+    if (!Array.isArray(formValues.customUrls) || formValues.customUrls.length === 0) {
+      return 'Enter at least one URL to scan.';
+    }
+    const bad = formValues.customUrls.find((url) => !isHttpUrl(url));
+    if (bad !== undefined) {
+      return `Not a valid HTTP(S) scan URL without credentials: ${String(bad)}`;
+    }
+    return null;
+  }
+
   // baseline.js/spy.js await this, and only navigate to index.html (and
   // fire harness:run) once it comes back ok -- otherwise Chrome-running
   // or no-profile-configured shows up as a stuck spinner instead of the
   // error message. See the comment on harness:run below for why that
   // race exists: harness:run's own broadcast of the same error arrives
   // too fast for a page that has already navigated away to catch it.
-  ipcMain.handle('harness:precheck', () => {
-    const error = getRunValidationError();
+  // The browser-lock and form checks are here for the same reason: each
+  // of them makes harness:run fail instantly.
+  handle('harness:precheck', (event, formValues) => {
+    if (isBrowserLockHeld()) {
+      return { ok: false, error: 'A browser session is already running. Wait for it to finish, then try again.' };
+    }
+    const error = getFormValuesError(formValues) || getRunValidationError();
     return error ? { ok: false, error } : { ok: true };
   });
 
@@ -435,12 +509,12 @@ function registerIpcHandlers() {
   // variable.
   let scanCancelRequested = false;
 
-  ipcMain.handle('harness:cancel', () => {
+  handle('harness:cancel', () => {
     scanCancelRequested = true;
     return { ok: true };
   });
 
-  ipcMain.handle('harness:run', async (event, formValues) => {
+  handleBrowserRun('harness:run', async (event, formValues) => {
     // The page that clicked "Scan now" (baseline.html/spy.html) has
     // already run harness:precheck before calling this, so in practice
     // this fails here only in the narrow window between that check and
@@ -453,33 +527,46 @@ function registerIpcHandlers() {
     // currently loaded (index.html, once it's back) picks it up via
     // harnessAPI.onDone -- the same way harness:log and harness:progress
     // already work regardless of who asked for the run.
-    const finish = (result) => {
-      event.sender.send('harness:done', result);
-      return result;
-    };
+    const finish = (result) => publishScanResult(event.sender, result);
+
+    const formError = getFormValuesError(formValues);
+    if (formError) return finish({ ok: false, error: formError });
 
     const validationError = getRunValidationError();
     if (validationError) {
       return finish({ ok: false, error: validationError });
     }
 
-    scanCancelRequested = false;
-    const freshConfig = getFreshConfig();
-    const effectiveConfig = {
-      ...freshConfig,
-      productUrls: formValues.useDefaultUrls ? freshConfig.productUrls : formValues.customUrls,
-    };
-    const captureOptions = {
-      saveReport: formValues.saveReport !== false,
-      onProgress: (current, total) => event.sender.send('harness:progress', { current, total }),
-      // A Catch AI Pricers run should only visit what the operator typed
-      // in -- the built-in travel searches are part of the baseline
-      // product list, not something a custom-URL run should add on top.
-      includeTravelSearches: formValues.useDefaultUrls,
-      shouldCancel: () => scanCancelRequested,
-    };
-
     try {
+      const confirmation = await dialog.showMessageBox(BrowserWindow.fromWebContents(event.sender), {
+        type: 'warning',
+        buttons: ['Cancel', 'Start scan'],
+        defaultId: 0,
+        cancelId: 0,
+        title: 'Confirm Chrome profile scan',
+        message: 'This scan copies your Chrome data and visits real websites.',
+        detail: 'Sites may see your IP address and use any active sessions in the copied profile. Saved reports, screenshots, and network traces may contain sensitive information. A crash can leave a temporary copy behind.',
+      });
+      if (confirmation.response !== 1) return finish({ ok: false, error: 'Scan cancelled.' });
+      const errorAfterConfirmation = getRunValidationError();
+      if (errorAfterConfirmation) return finish({ ok: false, error: errorAfterConfirmation });
+
+      scanCancelRequested = false;
+      const freshConfig = getFreshConfig();
+      const effectiveConfig = {
+        ...freshConfig,
+        productUrls: formValues.useDefaultUrls ? freshConfig.productUrls : formValues.customUrls,
+      };
+      const captureOptions = {
+        saveReport: formValues.saveReport === true,
+        onProgress: (current, total) => event.sender.send('harness:progress', { current, total }),
+        // A Catch AI Pricers run should only visit what the operator typed
+        // in -- the built-in travel searches are part of the baseline
+        // product list, not something a custom-URL run should add on top.
+        includeTravelSearches: formValues.useDefaultUrls,
+        shouldCancel: () => scanCancelRequested,
+      };
+
       const { outPath, cancelled } = await withCapturedConsole(
         (line) => event.sender.send('harness:log', line),
         () => runCapture(effectiveConfig, captureOptions)
@@ -491,7 +578,7 @@ function registerIpcHandlers() {
     }
   });
 
-  ipcMain.handle('harness:copy-report', () => {
+  handle('harness:copy-report', () => {
     if (!lastReportPath) {
       return {
         ok: false,
@@ -506,9 +593,9 @@ function registerIpcHandlers() {
     }
   });
 
-  ipcMain.handle('confuser:get-status', () => confuserStatus());
+  handle('confuser:get-status', () => confuserStatus());
 
-  ipcMain.handle('stats:get-baseline', () => {
+  handle('stats:get-baseline', () => {
     const stats = loadBaselineStats();
     return {
       sitesScannedAllTime: stats.sitesScannedAllTime,
@@ -517,7 +604,7 @@ function registerIpcHandlers() {
     };
   });
 
-  ipcMain.handle('stats:get-surveillance', () => {
+  handle('stats:get-surveillance', () => {
     const stats = loadSurveillanceStats();
     return {
       count: stats.flaggedDomains.length,
@@ -529,12 +616,12 @@ function registerIpcHandlers() {
   // "Send to Frank" only ever sends what's already shown on screen --
   // the AI-pricer domain names and a count, nothing else -- and only
   // when the operator clicks the button. Nothing sends on its own.
-  ipcMain.handle('frank:get-status', () => {
+  handle('frank:get-status', () => {
     const frankConfig = getFreshFrankSubmitConfig();
     return { configured: !!frankConfig.frankSubmitUrl };
   });
 
-  ipcMain.handle('frank:submit', async () => {
+  handle('frank:submit', async () => {
     const frankConfig = getFreshFrankSubmitConfig();
     if (!frankConfig.frankSubmitUrl) {
       return {
@@ -591,7 +678,7 @@ function registerIpcHandlers() {
 
   // Same submission link as "Send to Frank" -- a type field is how the
   // script on the other end tells this apart from an AI-pricer catch.
-  ipcMain.handle('frank:submit-feedback', async (event, message) => {
+  handle('frank:submit-feedback', async (event, message) => {
     const frankConfig = getFreshFrankSubmitConfig();
     if (!frankConfig.frankSubmitUrl) {
       return {
@@ -600,7 +687,7 @@ function registerIpcHandlers() {
       };
     }
 
-    const trimmed = (message || '').trim();
+    const trimmed = typeof message === 'string' ? message.trim() : '';
     if (!trimmed) {
       return { ok: false, error: 'Type something before sending.' };
     }
@@ -631,7 +718,7 @@ function registerIpcHandlers() {
     }
   });
 
-  ipcMain.handle('stats:get-persona', () => {
+  handle('stats:get-persona', () => {
     const stats = loadPersonaStats();
     return {
       pagesVisitedAllTime: stats.pagesVisitedAllTime,
@@ -648,7 +735,7 @@ function registerIpcHandlers() {
   // once this reaches ADD_URL_THRESHOLD.
   const ADD_URL_THRESHOLD = 2;
 
-  ipcMain.handle('persona:get-url-status', () => {
+  handle('persona:get-url-status', () => {
     const removedCounts = loadRemovedCounts();
     const status = {};
     for (const persona of CONFUSER_PERSONAS) {
@@ -658,19 +745,13 @@ function registerIpcHandlers() {
     return status;
   });
 
-  ipcMain.handle('persona:add-url', (event, personaName, url) => {
+  handle('persona:add-url', (event, personaName, url) => {
     const entry = CONFUSER_PERSONAS.find((persona) => persona.name === personaName);
     if (!entry) return { ok: false, error: 'Unknown persona.' };
 
-    const trimmed = (url || '').trim();
-    let parsed;
-    try {
-      parsed = new URL(trimmed);
-    } catch (err) {
-      return { ok: false, error: 'That doesn\'t look like a valid URL.' };
-    }
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-      return { ok: false, error: 'URL must start with http:// or https://.' };
+    const trimmed = typeof url === 'string' ? url.trim() : '';
+    if (!isHttpUrl(trimmed)) {
+      return { ok: false, error: 'URL must use HTTP(S) and must not contain credentials.' };
     }
 
     // entry.urls is the same array REAL_URLS/ACTIVE_URLS already point
@@ -685,7 +766,7 @@ function registerIpcHandlers() {
     return { ok: true };
   });
 
-  ipcMain.handle('unlock:get-status', () => getUnlockStatus());
+  handle('unlock:get-status', () => getUnlockStatus());
 
   // Shared by persona:run and confuser:run below -- only one of either
   // can ever be running at once (the window disables every other
@@ -693,17 +774,17 @@ function registerIpcHandlers() {
   // operator stop whichever one is actually in progress.
   let cancelRequested = false;
 
-  ipcMain.handle('persona:cancel', () => {
+  handle('persona:cancel', () => {
     cancelRequested = true;
     return { ok: true };
   });
 
-  ipcMain.handle('confuser:cancel', () => {
+  handle('confuser:cancel', () => {
     cancelRequested = true;
     return { ok: true };
   });
 
-  ipcMain.handle('persona:run', async (event, personaName) => {
+  handleBrowserRun('persona:run', async (event, personaName) => {
     const unlock = getUnlockStatus();
     const unlockInfo = unlock.personas[personaName];
     if (!unlockInfo || !unlockInfo.unlocked) {
@@ -777,7 +858,7 @@ function registerIpcHandlers() {
     return { ok: true, cancelled: cancelRequested, pagesVisited, totalPages: urlsToVisit.length };
   });
 
-  ipcMain.handle('confuser:run', async (event) => {
+  handleBrowserRun('confuser:run', async (event) => {
     if (!getUnlockStatus().confuserUnlocked) {
       return {
         locked: true,
@@ -878,21 +959,21 @@ function registerIpcHandlers() {
   // reads -- that shared file is what lets a choice made on the Settings
   // page actually change what the engine does. Each handler answers with
   // the settings as they now stand on disk.
-  ipcMain.handle('autorun:get-status', () => loadAutorunSettings());
+  handle('autorun:get-status', () => loadAutorunSettings());
 
-  ipcMain.handle('autorun:set-enabled', (event, enabled) => {
+  handle('autorun:set-enabled', (event, enabled) => {
     saveAutorunEnabled(enabled === true);
     return loadAutorunSettings();
   });
 
-  ipcMain.handle('autorun:set-runs-per-day', (event, runsPerDay) => {
+  handle('autorun:set-runs-per-day', (event, runsPerDay) => {
     saveRunsPerDay(runsPerDay);
     return loadAutorunSettings();
   });
 
-  ipcMain.handle('analyze:run', () => analyzeBaseline());
+  handle('analyze:run', () => analyzeBaseline());
 
-  ipcMain.handle('analyze-trackers:run', () => {
+  handle('analyze-trackers:run', () => {
     const result = analyzeTrackers();
 
     // analyzeTrackers() just saved a fresh harness/priority-trackers.json
@@ -915,15 +996,13 @@ function registerIpcHandlers() {
   // renderer (a path analyzeBaseline() itself read out of /baseline), so
   // it's checked against BASELINE_DIR before ever reaching the OS rather
   // than trusted outright.
-  ipcMain.handle('analyze:open-report', (event, outPath) => {
-    const resolved = path.resolve(String(outPath || ''));
-    if (path.relative(BASELINE_DIR, resolved).startsWith('..')) {
+  handle('analyze:open-report', async (event, outPath) => {
+    const resolved = resolveReportPath(BASELINE_DIR, outPath);
+    if (!resolved) {
       return { ok: false, error: 'Not a baseline report.' };
     }
-    if (!fs.existsSync(resolved)) {
-      return { ok: false, error: 'That report no longer exists.' };
-    }
-    shell.openPath(resolved);
+    const error = await shell.openPath(resolved);
+    if (error) return { ok: false, error };
     return { ok: true };
   });
 }

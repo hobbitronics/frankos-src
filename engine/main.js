@@ -14,6 +14,7 @@ const path = require('path');
 require('../lib/migrate-legacy-data').migrateLegacyDataIfNeeded();
 const { userDataPath } = require('../lib/app-paths');
 const { loadAutorunSettings, saveAutorunEnabled, randomWaitMs } = require('../lib/autorun-settings');
+const { acquireBrowserLock } = require('../lib/browser-lock');
 const rancher = require('./rancher-session');
 const comedian = require('./comedian-session');
 const yachtBro = require('./yacht-bro-session');
@@ -114,6 +115,7 @@ let sessionInProgress = false;
 let currentPersonaName = null;
 
 function loadDailyCount() {
+  sessionsToday = 0;
   try {
     const saved = JSON.parse(fs.readFileSync(COUNT_FILE, 'utf8'));
     if (saved.day === currentDay) {
@@ -148,49 +150,66 @@ function startPersonaSession() {
     fs.appendFileSync(LOG_FILE, `${new Date().toISOString()} autorun is turned off — skipping this scheduled session\n`);
     return;
   }
+  // A wait can cross midnight, so roll the count over before checking it.
+  resetDailyCountIfNewDay();
   if (sessionsToday >= runsPerDayLimit()) {
     fs.appendFileSync(LOG_FILE, `${new Date().toISOString()} today's background limit is already reached — skipping this scheduled session\n`);
     return;
   }
+  // Only one thing drives Chrome at a time: a scan, a manual persona run
+  // or The Confuser in the harness window holds this same lock.
+  const releaseBrowserLock = acquireBrowserLock();
+  if (!releaseBrowserLock) {
+    fs.appendFileSync(LOG_FILE, `${new Date().toISOString()} browser session already running — skipping this scheduled session\n`);
+    return;
+  }
 
-  sessionInProgress = true;
-  sessionsToday += 1;
-  saveDailyCount();
+  try {
+    sessionInProgress = true;
+    sessionsToday += 1;
+    saveDailyCount();
 
-  // Soft-weighted toward personas whose own pages have shown trackers the
-  // harness's own measurements say are actually watching this household
-  // (see lib/persona-priority.js) -- loaded fresh each time rather than
-  // once at startup, so today's weighting reflects the latest observation
-  // and harness data, not whatever it looked like when the engine booted.
-  const priorityDomains = loadPriorityDomains();
-  const observations = loadObservations();
-  const persona = weightedRandomPick(PERSONAS, (candidate) =>
-    personaWeight(candidate.file, { priorityDomains, observations })
-  );
-  currentPersonaName = persona.name;
-  fs.appendFileSync(LOG_FILE, `${new Date().toISOString()} starting persona session: ${persona.name}\n`);
+    // Soft-weighted toward personas whose own pages have shown trackers the
+    // harness's own measurements say are actually watching this household
+    // (see lib/persona-priority.js) -- loaded fresh each time rather than
+    // once at startup, so today's weighting reflects the latest observation
+    // and harness data, not whatever it looked like when the engine booted.
+    const priorityDomains = loadPriorityDomains();
+    const observations = loadObservations();
+    const persona = weightedRandomPick(PERSONAS, (candidate) =>
+      personaWeight(candidate.file, { priorityDomains, observations })
+    );
+    currentPersonaName = persona.name;
+    fs.appendFileSync(LOG_FILE, `${new Date().toISOString()} starting persona session: ${persona.name}\n`);
 
-  persona.module
-    .runSession()
-    .then(() => {
-      // runSession() itself skips past any URL that fails to load (see
-      // runPersonaSession in lib/persona-runtime.js) rather than aborting
-      // the whole session, so this only ever runs once the full list has
-      // actually been attempted. ACTIVE_URLS, not DEV_URLS, so this stays
-      // correct once a persona's wired to its real list -- and reads it
-      // fresh here rather than capturing a stale length, since a URL that
-      // failed 3 times in a row during this very session gets spliced out
-      // of that same array before this callback runs.
-      recordPersonaActivity(persona.name, persona.module.ACTIVE_URLS.length);
-      recordPersonaRun(persona.name);
-    })
-    .catch((err) => {
-      console.error('Persona session failed:', err);
-    })
-    .finally(() => {
-      sessionInProgress = false;
-      currentPersonaName = null;
-    });
+    persona.module
+      .runSession()
+      .then(() => {
+        // runSession() itself skips past any URL that fails to load (see
+        // runPersonaSession in lib/persona-runtime.js) rather than aborting
+        // the whole session, so this only ever runs once the full list has
+        // actually been attempted. ACTIVE_URLS, not DEV_URLS, so this stays
+        // correct once a persona's wired to its real list -- and reads it
+        // fresh here rather than capturing a stale length, since a URL that
+        // failed 3 times in a row during this very session gets spliced out
+        // of that same array before this callback runs.
+        recordPersonaActivity(persona.name, persona.module.ACTIVE_URLS.length);
+        recordPersonaRun(persona.name);
+      })
+      .catch((err) => {
+        console.error('Persona session failed:', err);
+      })
+      .finally(() => {
+        sessionInProgress = false;
+        currentPersonaName = null;
+        releaseBrowserLock();
+      });
+  } catch (err) {
+    sessionInProgress = false;
+    currentPersonaName = null;
+    releaseBrowserLock();
+    throw err;
+  }
 }
 
 // Queues up the next background session, if one is allowed right now:

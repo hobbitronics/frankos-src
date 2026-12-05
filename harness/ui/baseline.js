@@ -19,7 +19,12 @@ runButton.addEventListener('click', async () => {
   precheckStatusDiv.className = '';
   runButton.disabled = true;
 
-  const precheck = await window.harnessAPI.precheck();
+  const formValues = {
+    useDefaultUrls: true,
+    customUrls: [],
+    saveReport: saveReportCheckbox.checked,
+  };
+  const precheck = await window.harnessAPI.precheck(formValues);
   if (!precheck.ok) {
     precheckStatusDiv.textContent = precheck.error;
     precheckStatusDiv.className = 'error';
@@ -27,10 +32,6 @@ runButton.addEventListener('click', async () => {
     return;
   }
 
-  window.harnessAPI.run({
-    useDefaultUrls: true,
-    customUrls: [],
-    saveReport: saveReportCheckbox.checked,
-  });
+  window.harnessAPI.run(formValues);
   window.location.href = 'index.html?activity=baseline';
 });

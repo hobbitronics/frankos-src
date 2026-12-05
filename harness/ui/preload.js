@@ -6,12 +6,13 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('harnessAPI', {
   getDefaults: () => ipcRenderer.invoke('harness:get-defaults'),
-  precheck: () => ipcRenderer.invoke('harness:precheck'),
+  precheck: (formValues) => ipcRenderer.invoke('harness:precheck', formValues),
   run: (formValues) => ipcRenderer.invoke('harness:run', formValues),
   cancel: () => ipcRenderer.invoke('harness:cancel'),
   onLog: (callback) => ipcRenderer.on('harness:log', (event, line) => callback(line)),
   onProgress: (callback) => ipcRenderer.on('harness:progress', (event, progress) => callback(progress)),
   onDone: (callback) => ipcRenderer.on('harness:done', (event, result) => callback(result)),
+  claimResult: () => ipcRenderer.invoke('harness:claim-result'),
   copyReport: () => ipcRenderer.invoke('harness:copy-report'),
 });
 
