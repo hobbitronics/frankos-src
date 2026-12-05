@@ -446,7 +446,9 @@ confuserButton.addEventListener('click', async () => {
   // has to be set after it, or it'd get overwritten immediately.
   await refreshConfuserStatus(unlock);
 
-  if (result.locked) {
+  if (result.error) {
+    setStatusText(confuserStatusDiv, result.error, 'error');
+  } else if (result.locked) {
     setStatusText(confuserStatusDiv, 'The Great Confuser is still locked.', 'error');
   } else if (result.cancelled) {
     setStatusText(

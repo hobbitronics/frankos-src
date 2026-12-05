@@ -2,6 +2,7 @@
 <html>
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>FrankOS Privacy</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="styles.css">
@@ -18,13 +19,12 @@
 
     <div class="card">
       <h2>What stays on your machine</h2>
-      <p>Every persona's browsing history and cookies, every baseline scan, every stat FrankOS tracks — FrankPoints, streaks, caught domains, trackers seen — all of it lives in one folder on your own computer. None of it uploads anywhere automatically. Deleting that folder deletes all of it; nothing is kept anywhere else.</p>
+      <p>Persona profiles, saved scans, and statistics are stored in FrankOS's application data folder. Scans also make a temporary copy of your Chrome data. The copy is normally deleted afterward, but a crash or forced shutdown can leave it behind. Saved network traces and screenshots can contain sensitive information.</p>
     </div>
 
     <div class="card">
       <h2>What FrankOS sends on its own</h2>
-      <p>One thing, automatically: a check against GitHub for a newer version, roughly every 6 hours. That's an ordinary file check, the same as visiting any website — no personal data, no usage stats, no identifying information attached to it.</p>
-      <p>That's the only automatic network activity in the entire app. No analytics, no crash reports, no telemetry of any kind.</p>
+      <p>Packaged builds check for updates and may download them automatically. The app also loads fonts from Google. When Background Mode is enabled, personas visit websites and search DuckDuckGo automatically.</p>
     </div>
 
     <div class="card">
@@ -39,7 +39,7 @@
 
     <div class="card">
       <h2>What FrankOS will never do</h2>
-      <p>Touch your real browser profile, cookies, or logged-in sessions — the one feature that reads your real Chrome profile (the baseline scan) is strictly read-only and never writes to it. Create an account or sign you up for anything. Submit a form on your behalf. Click an ad, affiliate link, or sponsored result. Add anything to a cart or start a checkout. Route your traffic through a proxy or VPN — home IP only, always. These aren't settings that can be turned on; they're not built into the app at all.</p>
+      <p>Scans use a copy of your Chrome profile, not the original. Websites may still recognize active sessions in that copy, execute their own code, and change server-side account state. Link filters reduce the chance of visiting unwanted pages but cannot guarantee that a site or redirect is safe.</p>
     </div>
 
   </div>

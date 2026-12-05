@@ -23,12 +23,12 @@
 // Run with: npm run harness
 
 const { chromium } = require('playwright');
-const { execSync } = require('child_process');
+const { execFileSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const readline = require('readline/promises');
-const { isSafeInternalLink } = require('../lib/safe-links');
+const { isHttpUrl, isSafeInternalLink } = require('../lib/safe-links');
 const { pickReferrer } = require('../lib/referrers');
 const { userDataDirPath, userDataPath } = require('../lib/app-paths');
 const config = require('./config');
@@ -221,18 +221,31 @@ function isChromeRunning() {
       // (e.g. "Google Chrome Helper") that macOS can leave running for a
       // bit after quitting the main window — those still hold the
       // profile's files open, which corrupts a copy taken too early.
-      execSync('pgrep -f "Google Chrome"', { stdio: 'ignore' });
+      execFileSync('/usr/bin/pgrep', ['-f', 'Google Chrome'], { stdio: 'ignore' });
       return true;
     }
     if (platform === 'win32') {
-      const output = execSync('tasklist /FI "IMAGENAME eq chrome.exe"', { encoding: 'utf8' });
+      const output = execFileSync('tasklist', ['/FI', 'IMAGENAME eq chrome.exe'], { encoding: 'utf8' });
       return output.toLowerCase().includes('chrome.exe');
     }
-    execSync('pgrep -x chrome', { stdio: 'ignore' });
+    execFileSync('pgrep', ['-x', 'chrome'], { stdio: 'ignore' });
     return true;
   } catch (err) {
+    if (platform === 'win32' || err.status !== 1) {
+      console.warn('Could not check whether Chrome is running; refusing to scan.');
+      return true;
+    }
     return false;
   }
+}
+
+// Escapes a string for use inside a WQL LIKE pattern: backslashes are
+// doubled for the string literal, and [, % and _ are wrapped in [] so
+// they match themselves instead of acting as wildcards. Temp paths often
+// contain _ (e.g. C:\Users\john_smith\...), so refusing those would
+// silently disable the force-kill for many users.
+function wqlLikeLiteral(value) {
+  return value.replace(/\\/g, '\\\\').replace(/[[%_]/g, '[$&]');
 }
 
 // Best-effort: kills whichever Chrome process(es) were launched against
@@ -247,12 +260,19 @@ function killProcessesByProfileDir(profileDir) {
   const platform = os.platform();
   try {
     if (platform === 'win32') {
-      execSync(`wmic process where "CommandLine like '%${profileDir.replace(/\\/g, '\\\\')}%'" call terminate`, {
+      // A quote would end the WQL string literal, so refuse rather than
+      // build a broken (or wider) query. Never expected from mkdtemp.
+      if (profileDir.includes("'")) {
+        console.warn(`Can't force-close Chrome for ${profileDir}: the path contains a quote.`);
+        return;
+      }
+      execFileSync('wmic', ['process', 'where', `CommandLine like '%${wqlLikeLiteral(profileDir)}%'`, 'call', 'terminate'], {
         stdio: 'ignore',
       });
       return;
     }
-    execSync(`pkill -9 -f "${profileDir}"`, { stdio: 'ignore' });
+    const literalProfileDir = profileDir.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    execFileSync(platform === 'darwin' ? '/usr/bin/pkill' : 'pkill', ['-9', '-f', literalProfileDir], { stdio: 'ignore' });
   } catch (err) {
     // pkill/wmic exit non-zero when nothing matched -- not an error,
     // there was just nothing left standing to kill.
@@ -276,8 +296,9 @@ const CLOSE_TIMEOUT_MS = 20000;
 
 async function closeWithTimeout(label, profileDir, closeFn, timeoutMs = CLOSE_TIMEOUT_MS) {
   let timedOut = false;
+  let timer;
   const timeout = new Promise((resolve) => {
-    setTimeout(() => {
+    timer = setTimeout(() => {
       timedOut = true;
       resolve();
     }, timeoutMs);
@@ -286,10 +307,14 @@ async function closeWithTimeout(label, profileDir, closeFn, timeoutMs = CLOSE_TI
   // regardless, so it can never surface later as an unhandled rejection
   // once this function has already moved on without it (e.g. the
   // process it was closing just got force-killed out from under it).
-  const closing = closeFn().catch((err) => {
+  const closing = Promise.resolve().then(closeFn).catch((err) => {
     console.warn(`${label} close() failed: ${err.message}`);
   });
-  await Promise.race([closing, timeout]);
+  try {
+    await Promise.race([closing, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
   if (timedOut) {
     console.warn(`${label} did not close within ${timeoutMs / 1000}s -- forcing it closed.`);
     killProcessesByProfileDir(profileDir);
@@ -369,9 +394,15 @@ async function promptForConfig(baseConfig) {
       if (save) saveLocalProfileConfig(profileDir, profileDirectoryName);
     }
 
+    const saveReport = await promptYesNo(rl, '\nSave reports, screenshots, and network traces that may contain sensitive data?', false);
+    console.log('The scan copies your Chrome data and visits real websites. Sites may see your IP and use active sessions. A crash can leave a temporary copy behind.');
+    const confirmed = await promptYesNo(rl, 'Start the scan?', false);
+
     return {
       config: { ...baseConfig, chromeProfileDir: profileDir, chromeProfileDirectoryName: profileDirectoryName, productUrls },
       useDefaultUrls,
+      saveReport,
+      confirmed,
     };
   } finally {
     rl.close();
@@ -1406,7 +1437,7 @@ async function captureRealAndFresh(label, url, realPage, freshPage, extract, ref
 // both the Terminal version (main(), below) and the harness window, so
 // there's exactly one place that actually drives the browser.
 //
-// options.saveReport (default true) controls whether the run gets written
+// options.saveReport (default false) controls whether the run gets written
 // to a .txt file in /baseline at all. options.onProgress(done, total), if
 // given, is called after each product (real+fresh pair, plus its deep
 // links) finishes — done/total count products, not individual page
@@ -1420,8 +1451,11 @@ async function captureRealAndFresh(label, url, realPage, freshPage, extract, ref
 // above) — neither is optional anymore, since there was never a real
 // reason for the operator to turn either off.
 async function runCapture(effectiveConfig, options = {}) {
-  const { saveReport = true, onProgress = () => {}, includeTravelSearches = true, shouldCancel = () => false } = options;
+  const { saveReport = false, onProgress = () => {}, includeTravelSearches = true, shouldCancel = () => false } = options;
 
+  if (!Array.isArray(effectiveConfig.productUrls) || effectiveConfig.productUrls.length === 0 || !effectiveConfig.productUrls.every(isHttpUrl)) {
+    throw new Error('Provide at least one HTTP(S) scan URL without credentials.');
+  }
   fs.mkdirSync(BASELINE_DIR, { recursive: true });
 
   const profileDir = effectiveConfig.chromeProfileDir;
@@ -1434,7 +1468,10 @@ async function runCapture(effectiveConfig, options = {}) {
   // back to your real profile, even in theory.
   console.log('Copying your Chrome profile to a temporary folder...');
   const tempProfileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'frankos-harness-'));
-  fs.cpSync(profileDir, tempProfileDir, { recursive: true });
+  let realContext;
+  let freshContext;
+  let freshProfileDir;
+  let scratchDir;
 
   const result = {
     timestamp: new Date().toISOString(),
@@ -1455,11 +1492,15 @@ async function runCapture(effectiveConfig, options = {}) {
     ? { real: path.join(BASELINE_DIR, `${runId}-real.har`), fresh: path.join(BASELINE_DIR, `${runId}-fresh.har`) }
     : null;
 
-  let realContext;
   try {
+    fs.cpSync(profileDir, tempProfileDir, {
+      recursive: true,
+      filter: (source) => !fs.lstatSync(source).isSymbolicLink(),
+    });
     realContext = await chromium.launchPersistentContext(tempProfileDir, {
       channel: 'chrome',
       headless: false,
+      acceptDownloads: false,
       // Without this, Chrome exposes a flag (navigator.webdriver) that
       // tells sites it's being driven by code, not a person — Google in
       // particular watches for this on a real, logged-in profile and can
@@ -1467,44 +1508,39 @@ async function runCapture(effectiveConfig, options = {}) {
       args: [
         `--profile-directory=${effectiveConfig.chromeProfileDirectoryName}`,
         '--disable-blink-features=AutomationControlled',
+        '--disable-extensions',
+        '--disable-sync',
       ],
       ...(harPaths ? { recordHar: { path: harPaths.real, content: 'omit' } } : {}),
     });
+    console.log('Opening a fresh throwaway Chrome window with no cookies or history...');
+    freshProfileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'frankos-harness-fresh-'));
+    freshContext = await chromium.launchPersistentContext(freshProfileDir, {
+      channel: 'chrome',
+      headless: false,
+      acceptDownloads: false,
+      args: ['--disable-blink-features=AutomationControlled', '--disable-extensions', '--disable-sync'],
+      ...(harPaths ? { recordHar: { path: harPaths.fresh, content: 'omit' } } : {}),
+    });
+    scratchDir = saveReport ? fs.mkdtempSync(path.join(os.tmpdir(), 'frankos-evidence-')) : null;
   } catch (err) {
-    console.error('Could not open Chrome with your real profile.');
-    console.error('This usually means Chrome is still running — close all Chrome windows and try again.');
-    console.error(err.message);
-    fs.rmSync(tempProfileDir, { recursive: true, force: true });
-    // Throw rather than exit the process here — this runs the same way
+    try {
+      if (realContext) await closeWithTimeout('Real-profile Chrome', tempProfileDir, () => realContext.close());
+      if (freshContext) await closeWithTimeout('Fresh Chrome', freshProfileDir, () => freshContext.close());
+    } finally {
+      fs.rmSync(tempProfileDir, { recursive: true, force: true });
+      if (freshProfileDir) fs.rmSync(freshProfileDir, { recursive: true, force: true });
+      if (scratchDir) fs.rmSync(scratchDir, { recursive: true, force: true });
+    }
+    // Throw rather than exit the process here -- this runs the same way
     // whether it's the Terminal command or the harness window driving it,
-    // and exiting the whole process would take the window down with it.
-    throw new Error('Could not open Chrome with your real profile — see the log above.');
+    // and exiting would take the window down with it. The message is what
+    // the harness window shows, so it carries the likely fix.
+    console.error('Could not copy your Chrome profile or open Chrome with the copy.');
+    console.error('This usually means Chrome is still running -- quit it completely and try again.');
+    console.error(err.message);
+    throw new Error(`Could not open Chrome with a copy of your profile (${err.message}). If Chrome is still running, quit it completely and try again.`, { cause: err });
   }
-
-  console.log('Opening a fresh throwaway Chrome window with no cookies or history...');
-  // launchPersistentContext against a brand-new, empty temp dir (thrown
-  // away at the end of the run, same as tempProfileDir below) rather
-  // than chromium.launch() + newContext() -- functionally the same
-  // fresh, cookie-free throwaway context either way, but this way there's
-  // an explicit, known directory for closeWithTimeout to find and
-  // force-kill this browser's process by, on the rare chance its own
-  // close() doesn't finish in time (see the comment there). Playwright
-  // won't take a bare --user-data-dir launch arg for chromium.launch()
-  // (it throws, telling you to use launchPersistentContext instead), so
-  // this is the sanctioned way to get one.
-  const freshProfileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'frankos-harness-fresh-'));
-  const freshContext = await chromium.launchPersistentContext(freshProfileDir, {
-    channel: 'chrome',
-    headless: false,
-    args: ['--disable-blink-features=AutomationControlled'],
-    ...(harPaths ? { recordHar: { path: harPaths.fresh, content: 'omit' } } : {}),
-  });
-
-  // Every page's screenshot lands here first, cheaply -- see
-  // keepOrDiscardScreenshots above for why only a few of these actually
-  // survive the run. Cleaned up in the finally block below regardless of
-  // whether anything in it ever got kept.
-  const scratchDir = saveReport ? fs.mkdtempSync(path.join(os.tmpdir(), 'frankos-evidence-')) : null;
   const evidenceDir = path.join(BASELINE_DIR, `${runId}-evidence`);
   let evidenceIndex = 0;
   function nextScratchPaths() {
@@ -1673,11 +1709,14 @@ async function runCapture(effectiveConfig, options = {}) {
       onProgress(productsDone, totalProducts);
     }
   } finally {
-    await closeWithTimeout('Real-profile Chrome', tempProfileDir, () => realContext.close());
-    await closeWithTimeout('Fresh Chrome', freshProfileDir, () => freshContext.close());
-    fs.rmSync(tempProfileDir, { recursive: true, force: true });
-    fs.rmSync(freshProfileDir, { recursive: true, force: true });
-    if (scratchDir) fs.rmSync(scratchDir, { recursive: true, force: true });
+    try {
+      await closeWithTimeout('Real-profile Chrome', tempProfileDir, () => realContext.close());
+      await closeWithTimeout('Fresh Chrome', freshProfileDir, () => freshContext.close());
+    } finally {
+      fs.rmSync(tempProfileDir, { recursive: true, force: true });
+      fs.rmSync(freshProfileDir, { recursive: true, force: true });
+      if (scratchDir) fs.rmSync(scratchDir, { recursive: true, force: true });
+    }
   }
 
   if (productsDone > 0) recordScanRunCompleted();
@@ -1726,10 +1765,16 @@ async function main() {
     process.exit(1);
   }
 
-  const { config: effectiveConfig, useDefaultUrls } = await promptForConfig(config);
+  const { config: effectiveConfig, useDefaultUrls, saveReport, confirmed } = await promptForConfig(config);
+  if (!confirmed) return;
+  if (isChromeRunning()) {
+    console.error('Chrome is running or could not be checked. Close Chrome and try again.');
+    return;
+  }
   try {
-    await runCapture(effectiveConfig, { includeTravelSearches: useDefaultUrls });
+    await runCapture(effectiveConfig, { includeTravelSearches: useDefaultUrls, saveReport });
   } catch (err) {
+    console.error(`Scan failed: ${err.message}`);
     process.exit(1);
   }
 }
@@ -1739,11 +1784,12 @@ module.exports = {
   runCapture,
   isChromeRunning,
   saveLocalProfileConfig,
-  // Pure logic, exported for test/ — everything above this line either
-  // touches a real browser/page, the filesystem, or a child process, and
-  // is exercised by hand instead (see SPEC.md's "No automated regression
-  // tests" note).
+  // Exported for test/. Some of these drive a page, the filesystem or a
+  // child process through the stubs test/guard.js installs.
+  wqlLikeLiteral,
   looksBlocked,
+  readProductPrice,
+  safeCapture,
   shuffle,
   classifyTrackers,
   findFirstHeuristicMatch,

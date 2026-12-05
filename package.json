@@ -4,6 +4,9 @@
   "private": true,
   "description": "FrankOS noise engine",
   "main": "main.js",
+  "scripts": {
+    "test": "node --require ./test/guard.js --test test/*.test.js"
+  },
   "dependencies": {
     "electron-updater": "^6.8.9",
     "playwright": "^1.47.0"

@@ -67,4 +67,6 @@ runsPerDayRadios.forEach((radio) => {
   });
 });
 
-window.autorunAPI.getStatus().then(showAutorunSettings);
+window.autorunAPI.getStatus().then(showAutorunSettings).catch((err) => {
+  setStatusText(saveStatusDiv, `Could not load Background Mode settings: ${err.message}`, 'error');
+});
