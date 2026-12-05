@@ -271,7 +271,23 @@ window.harnessAPI.onProgress(async () => {
 // baseline.html/spy.html) finishes picks this up -- see the comment on
 // harness:run's handler in main.js for why a broadcast event, rather
 // than this page's own await, is what carries the result home.
-window.harnessAPI.onDone(async (result) => {
+let scanDoneReceived = false;
+window.harnessAPI.onDone((result) => {
+  scanDoneReceived = true;
+  return showScanResult(result);
+});
+
+// A scan that ended before this page finished loading broadcast its
+// result to nobody, so ask the main process for it. Asked only after the
+// listener above is registered: a result broadcast in between arrives
+// first and sets scanDoneReceived, so it isn't shown twice.
+if (scanInProgress) {
+  window.harnessAPI.claimResult().then((result) => {
+    if (result && !scanDoneReceived) showScanResult(result);
+  });
+}
+
+async function showScanResult(result) {
   if (result.ok && result.cancelled) {
     const savedNote = result.outPath
       ? `Saved: ${result.outPath}`
@@ -310,7 +326,7 @@ window.harnessAPI.onDone(async (result) => {
   // Leave the finished log up for a moment so the last line is actually
   // readable before the hero flips back to Frank's photo.
   setTimeout(() => setHeroActive(false), 3000);
-});
+}
 
 scanCopyReportButton.addEventListener('click', async () => {
   const result = await window.harnessAPI.copyReport();

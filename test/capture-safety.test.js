@@ -9,6 +9,9 @@ const { EventEmitter } = require('node:events');
 const testRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'frankos-test-'));
 process.env.HOME = testRoot;
 process.env.TMPDIR = testRoot;
+// os.tmpdir() reads TEMP/TMP on Windows, not TMPDIR.
+process.env.TEMP = testRoot;
+process.env.TMP = testRoot;
 process.env.XDG_CONFIG_HOME = path.join(testRoot, 'config');
 process.env.APPDATA = path.join(testRoot, 'appdata');
 
@@ -157,5 +160,26 @@ test('a failed launch explains the likely cause', async () => {
     await assert.rejects(runCapture(scanConfig, { saveReport: false }), /profile locked.*quit it completely/);
   } finally {
     chromium.launchPersistentContext = originalLaunch;
+  }
+});
+
+test('temporary profiles are created inside the test folder', () => {
+  // If this fails, the cleanup assertions above are checking the wrong folder.
+  assert.ok(fs.realpathSync(os.tmpdir()).startsWith(fs.realpathSync(testRoot)));
+});
+
+test('a symlinked profile folder is copied from its target, not skipped', { skip: process.platform === 'win32' }, async () => {
+  const linkedProfile = path.join(testRoot, 'linked-profile');
+  fs.symlinkSync(profileDir, linkedProfile, 'dir');
+  chromium.launchPersistentContext = async (copiedProfile) => {
+    assert.equal(fs.readFileSync(path.join(copiedProfile, 'sensitive'), 'utf8'), 'test data');
+    throw new Error('test launch stopped');
+  };
+  try {
+    await assert.rejects(runCapture({ ...scanConfig, chromeProfileDir: linkedProfile }, { saveReport: false }), /test launch stopped/);
+    assertNoTemporaryProfiles();
+  } finally {
+    chromium.launchPersistentContext = originalLaunch;
+    fs.unlinkSync(linkedProfile);
   }
 });

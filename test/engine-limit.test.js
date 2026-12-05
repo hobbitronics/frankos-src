@@ -9,6 +9,9 @@ const Module = require('node:module');
 const testRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'frankos-limit-test-'));
 process.env.HOME = testRoot;
 process.env.TMPDIR = testRoot;
+// os.tmpdir() reads TEMP/TMP on Windows, not TMPDIR.
+process.env.TEMP = testRoot;
+process.env.TMP = testRoot;
 process.env.XDG_CONFIG_HOME = path.join(testRoot, 'config');
 process.env.APPDATA = path.join(testRoot, 'appdata');
 const appData = path.join(testRoot, 'app');

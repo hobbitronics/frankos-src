@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld('harnessAPI', {
   onLog: (callback) => ipcRenderer.on('harness:log', (event, line) => callback(line)),
   onProgress: (callback) => ipcRenderer.on('harness:progress', (event, progress) => callback(progress)),
   onDone: (callback) => ipcRenderer.on('harness:done', (event, result) => callback(result)),
+  claimResult: () => ipcRenderer.invoke('harness:claim-result'),
   copyReport: () => ipcRenderer.invoke('harness:copy-report'),
 });
 

@@ -392,13 +392,34 @@ function registerIpcHandlers() {
   if (ipcHandlersRegistered) return;
   ipcHandlersRegistered = true;
 
+  // The result of the most recent scan until a page claims it. A scan
+  // started from baseline.html/spy.html can finish (an instant rejection,
+  // or Cancel in the confirmation dialog) before index.html has loaded and
+  // registered its harness:done listener, and that broadcast is then lost.
+  // index.html claims this on load instead. Cleared synchronously when the
+  // next harness:run arrives, which is always before the page it navigates
+  // to can ask, so a stale result is never handed out.
+  let unclaimedScanResult = null;
+
+  function publishScanResult(sender, result) {
+    unclaimedScanResult = result;
+    sender.send('harness:done', result);
+    return result;
+  }
+
+  handle('harness:claim-result', () => {
+    const result = unclaimedScanResult;
+    unclaimedScanResult = null;
+    return result;
+  });
+
   function handleBrowserRun(channel, handler) {
     handle(channel, async (event, ...args) => {
+      if (channel === 'harness:run') unclaimedScanResult = null;
       const release = acquireBrowserLock();
       if (!release) {
         const result = { ok: false, error: 'A browser session is already running.' };
-        if (channel === 'harness:run') event.sender.send('harness:done', result);
-        return result;
+        return channel === 'harness:run' ? publishScanResult(event.sender, result) : result;
       }
       try {
         return await handler(event, ...args);
@@ -506,10 +527,7 @@ function registerIpcHandlers() {
     // currently loaded (index.html, once it's back) picks it up via
     // harnessAPI.onDone -- the same way harness:log and harness:progress
     // already work regardless of who asked for the run.
-    const finish = (result) => {
-      event.sender.send('harness:done', result);
-      return result;
-    };
+    const finish = (result) => publishScanResult(event.sender, result);
 
     const formError = getFormValuesError(formValues);
     if (formError) return finish({ ok: false, error: formError });

@@ -1368,8 +1368,12 @@ function looksLikeSingleProductUrl(href) {
 // hands them back to be navigated to directly, same as the fixed URL
 // list) and picks up to `count` safe ones that look like they lead to
 // priced products, so deep browsing collects more prices rather than
-// wandering into whatever safe link happens to be on the page.
-async function pickSafeLinks(page, currentUrl, count) {
+// wandering into whatever safe link happens to be on the page. Links are
+// judged against page.url(), the page as actually loaded, so a redirect
+// (http -> https, or onto another site) can't make the filter compare
+// against the wrong origin.
+async function pickSafeLinks(page, count) {
+  const currentUrl = page.url();
   // Reads each link's own text plus its immediate parent's text (product
   // grids usually show the price either inside the link itself or in a
   // sibling element under the same card) — done in-page since that's
@@ -1493,7 +1497,17 @@ async function runCapture(effectiveConfig, options = {}) {
     : null;
 
   try {
-    fs.cpSync(profileDir, tempProfileDir, {
+    // The configured folder itself may be a symlink (e.g. Chrome's data
+    // moved to another disk). Resolve it first: the symlink filter below
+    // would otherwise skip the root and leave an empty copy, and the scan
+    // would quietly compare two fresh profiles. Inside the copy, symlinks
+    // are skipped, so the temp Chrome can't write through one into the
+    // real profile.
+    const profileRoot = fs.realpathSync(profileDir);
+    if (!fs.statSync(profileRoot).isDirectory()) {
+      throw new Error(`Chrome profile folder is not a folder: ${profileDir}`);
+    }
+    fs.cpSync(profileRoot, tempProfileDir, {
       recursive: true,
       filter: (source) => !fs.lstatSync(source).isSymbolicLink(),
     });
@@ -1662,7 +1676,7 @@ async function runCapture(effectiveConfig, options = {}) {
         // run the way the fixed products and travel searches do; they're
         // for broadening one run's sample, not for the trend analysis.
         const deepLinkCount = foundAnyPrice(captured) ? REWARD_DEEP_LINKS_PER_PRODUCT : BASE_DEEP_LINKS_PER_PRODUCT;
-        const deepLinks = await pickSafeLinks(realPage, url, deepLinkCount);
+        const deepLinks = await pickSafeLinks(realPage, deepLinkCount);
         for (let i = 0; i < deepLinks.length; i++) {
           if (shouldCancel()) {
             console.log('Scan stopped by the operator -- saving what was captured so far.');

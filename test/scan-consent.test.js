@@ -11,6 +11,9 @@ const { acquireBrowserLock } = require('../lib/browser-lock');
 const testRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'frankos-consent-test-'));
 process.env.HOME = testRoot;
 process.env.TMPDIR = testRoot;
+// os.tmpdir() reads TEMP/TMP on Windows, not TMPDIR.
+process.env.TEMP = testRoot;
+process.env.TMP = testRoot;
 process.env.XDG_CONFIG_HOME = path.join(testRoot, 'config');
 process.env.APPDATA = path.join(testRoot, 'appdata');
 const appData = path.join(testRoot, 'app');
@@ -154,4 +157,19 @@ test('Background Mode settings handlers also reject untrusted senders', () => {
   for (const channel of ['autorun:get-status', 'autorun:set-enabled', 'autorun:set-runs-per-day']) {
     assert.throws(() => handlers.get(channel)({ sender: {}, senderFrame: event.senderFrame }, 98), /Untrusted IPC sender/, channel);
   }
+});
+
+test('a scan result broadcast before the home page loaded can still be claimed once', async () => {
+  const run = handlers.get('harness:run');
+  const claim = handlers.get('harness:claim-result');
+  response = 0;
+  const cancelled = await run(event, { useDefaultUrls: true, customUrls: [], saveReport: false });
+  assert.equal(cancelled.ok, false);
+  assert.deepEqual(claim(event), cancelled);
+  assert.equal(claim(event), null, 'a result is handed out only once');
+
+  await run(event, { useDefaultUrls: true, customUrls: [], saveReport: false });
+  const pending = run(event, { useDefaultUrls: true, customUrls: [], saveReport: false });
+  assert.equal(claim(event), null, 'a new scan clears the previous result');
+  await pending;
 });
